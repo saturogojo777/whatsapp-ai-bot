@@ -1,0 +1,30 @@
+9.1.1
+✔ Copying web assets from dist to android/app/src/main/assets/public in 15.56ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 7.33ms
+✔ copy android in 43.40ms
+copy exit 0
+✔ Copying web assets from dist to android/app/src/main/assets/public in 15.08ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 592.72μs
+✔ copy android in 26.44ms
+✔ Updating Android plugins in 2.73ms
+✔ update android in 18.18ms
+[info] Sync finished in 0.062s
+sync exit 0
+sdk.dir=/usr/local/lib/android/sdk
+ext {
+    minSdkVersion = 24
+    compileSdkVersion = 36
+    targetSdkVersion = 36
+    androidxActivityVersion = '1.11.0'
+    androidxAppCompatVersion = '1.7.1'
+    androidxCoordinatorLayoutVersion = '1.3.0'
+    androidxCoreVersion = '1.17.0'
+    androidxFragmentVersion = '1.8.9'
+    coreSplashScreenVersion = '1.2.0'
+    androidxWebkitVersion = '1.14.0'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.3.0'
+    androidxEspressoCoreVersion = '3.7.0'
+    cordovaAndroidVersion = '14.0.1'
+}
+-rwxr-xr-x 1 runner runner 8.5K Dec  7 16:29 android/gradlew
