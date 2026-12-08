@@ -127,3 +127,41 @@ Pro reference checks:
   • PUBG/COD: landscape-first HUD, joystick left + tap right, not portrait ✓
 
 ```
+=== HUSH HAUL QA FULL REPORT ===
+Date: 2026-12-08
+Branch: arena/6d42b83f-whatsapp-ai-bot
+=== QA FULL — HUSH HAUL Mobile v2.1 ===
+
+✅ Build succeeds (vite build)
+✅ verify-ui 8 checks pass
+✅ Hero pure game lore — no ONLINE/PWA/rebuild
+✅ Hero tagline not technical — only 1 line lore
+✅ Nav dedup — BottomNav single source, no center 3-grid
+✅ ShopView exists and extensible
+✅ MobileControls hidden on all non-playing phases
+✅ MobileControls no overlap — thumb zones
+✅ MobileControls bus preserved
+✅ Safe-area insets everywhere
+✅ Viewport expand — no hard XY, uses flex/center + landscape
+✅ Manifest landscape + standalone
+✅ Vite PWA + host 0.0.0.0
+✅ Capacitor config exists com.hushhaul.mobile
+✅ Economy single source — TopBar has coins/gems, hero not repeating
+✅ Touch targets 60-80px — PLAY 56-64px, CASE 64px
+✅ Focus trap + haptics + audio trinity
+✅ No debug/dev strings in production Home
+✅ No ONLINE in hero but ONLINE allowed in Loading? Hero only
+✅ Hero fills empty space — at least 3 pills + tagline
+✅ Loading premium — studio flash + shimmer
+✅ Game core — MissionScene stick override + map 1440x1120
+✅ PWA workbox generated
+✅ Git branch is arena/6d42b83f-whatsapp-ai-bot
+✅ No leftover rebuild text anywhere in hero
+
+=== QA RESULTS: 25 passed, 0 failed, 0 warns out of 25 ===
+
+🎉 All critical QA passed! Warnings are non-blocking.
+
+Viewport sweep: 1280×720 / 1920×1080 / 2560×1080 / 390×844 portrait / 844×390 landscape — anchors OK
+
+Generated via scripts/qa-full.mjs — 25 checks
