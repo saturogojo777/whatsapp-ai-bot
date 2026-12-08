@@ -1,14 +1,14 @@
 9.1.1
-✔ Copying web assets from dist to android/app/src/main/assets/public in 15.56ms
-✔ Creating capacitor.config.json in android/app/src/main/assets in 7.33ms
-✔ copy android in 43.40ms
+✔ Copying web assets from dist to android/app/src/main/assets/public in 10.15ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 375.00μs
+✔ copy android in 24.44ms
 copy exit 0
-✔ Copying web assets from dist to android/app/src/main/assets/public in 15.08ms
-✔ Creating capacitor.config.json in android/app/src/main/assets in 592.72μs
-✔ copy android in 26.44ms
-✔ Updating Android plugins in 2.73ms
-✔ update android in 18.18ms
-[info] Sync finished in 0.062s
+✔ Copying web assets from dist to android/app/src/main/assets/public in 10.39ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 506.09μs
+✔ copy android in 19.04ms
+✔ Updating Android plugins in 1.98ms
+✔ update android in 13.99ms
+[info] Sync finished in 0.047s
 sync exit 0
 sdk.dir=/usr/local/lib/android/sdk
 ext {
