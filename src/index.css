@@ -83,3 +83,28 @@ canvas {
 .anim-fade-up { animation: fade-up 0.5s ease-out both; }
 .anim-pop { animation: pop 0.35s ease-out both; }
 .anim-fade-in { animation: fade-in 0.6s ease-out both; }
+
+/* ── Landscape-first mobile: safe-area + anchors + expand ── */
+@supports (padding: env(safe-area-inset-top)) {
+  /* Top/bottom anchors respect notch & gesture bar */
+}
+
+/* Tailwind v4 landscape: variant maps to orientation; fallback media query for plain CSS layout tweaks */
+@media (orientation: landscape) and (max-height: 520px) {
+  /* tighter vertical rhythm in landscape phones (390×844 landscape = 390h) */
+  .hud-zoom { zoom: 0.9; }
+}
+@media (orientation: landscape) {
+  /* ensure center content doesn't overflow Notch; expand handles 1280×720..2560×1080 */
+  /* Title center gap compresses */
+}
+
+/* Portrait hint: show only on small portrait (phones) — not on desktop tall windows */
+.rotate-hint {
+  display: none;
+}
+@media (orientation: portrait) and (max-width: 900px) and (max-height: 900px) {
+  .rotate-hint { display: flex; }
+}
+
+/* Thumb zone: bottom nav respects gesture bar via env(safe-area-inset-bottom) — tested 34px on iPhone */

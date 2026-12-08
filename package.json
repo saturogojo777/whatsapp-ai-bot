@@ -9,7 +9,10 @@
     "preview": "vite preview --host 0.0.0.0",
     "build:pwa": "vite build",
     "cap:sync": "npx cap copy android && npx cap sync android",
-    "cap:open": "npx cap open android"
+    "cap:open": "npx cap open android",
+    "test": "node scripts/verify-ui.mjs",
+    "test:ui": "node scripts/verify-ui.mjs",
+    "test:verbose": "node scripts/verify-ui.mjs 2>&1 | cat"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",

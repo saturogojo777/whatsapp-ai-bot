@@ -74,7 +74,7 @@ export function HowTo({ onClose }: { onClose: () => void }) {
 }
 
 // ── NEW MOBILE HOME — game-ui-ux: anchors, safe-area, screen stack, focus ──
-type HomeView = "home" | "stages" | "settings";
+type HomeView = "home" | "stages" | "shop" | "settings";
 
 const STAGES = [
   { id: 1, title: "Maple Bungalow", sub: "M01 • Suburbs • Night", diff: "TEACH", loot: "$1,500", stars: 3, earned: 0, unlocked: true, icon: <Home className="h-6 w-6" />, color: "from-emerald-500/20 to-emerald-900/30" },
@@ -102,95 +102,85 @@ function TopBar({ coins, gems }: { coins: number; gems: number }) {
   );
 }
 
-// Bottom nav — Supercell-style 4 tabs, thumb-reach, badge, focus trap
+// Bottom nav — single source of truth for nav (no duplication in center grid)
+// AAA: 4 tabs thumb-zone safe-area 60-80px hit target, extensible: add entry + extend HomeView
 function BottomNav({ active, onChange }: { active: HomeView; onChange:(v:HomeView)=>void }) {
   const tabs: { id: HomeView; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: "home", label: "HOME", icon: <Home className="h-5 w-5" /> },
     { id: "stages", label: "STAGES", icon: <Map className="h-5 w-5" />, badge: "3" },
-    { id: "settings", label: "SHOP", icon: <ShoppingBag className="h-5 w-5" />, badge: "NEW" },
+    { id: "shop", label: "SHOP", icon: <ShoppingBag className="h-5 w-5" />, badge: "NEW" },
     { id: "settings", label: "SETTINGS", icon: <Settings className="h-5 w-5" /> },
   ];
-  // For extensibility: adding new tab = add entry here + extend HomeView + case in Title
   return (
-    <div className="pointer-events-auto mx-auto mb-2 flex w-full max-w-[520px] items-center justify-around gap-1 rounded-[20px] border border-bone/10 bg-black/50 p-1.5 backdrop-blur-xl">
-      {[
-        { id: "home" as HomeView, label: "HOME", icon: <Home className="h-5 w-5" /> },
-        { id: "stages" as HomeView, label: "STAGES", icon: <Map className="h-5 w-5" />, badge: "3" },
-        { id: "settings" as HomeView, label: "SHOP", icon: <ShoppingBag className="h-5 w-5" />, badge: "NEW" },
-        { id: "settings" as HomeView, label: "SETTINGS", icon: <Settings className="h-5 w-5" /> },
-      ].map(t=> {
-        const isActive = active===t.id && (t.label!=="SHOP" || active==="settings");
-        // SHOP currently reuses settings view as placeholder — future: ShopView
-        const isShop = t.label==="SHOP";
-        const activeShop = active==="settings" && isShop; // highlight shop when in settings? keep simple: shop tab also goes settings for now
+    <nav aria-label="Primary" className="pointer-events-auto mx-auto flex w-full max-w-[560px] items-center justify-around gap-1 rounded-[20px] border border-bone/10 bg-black/50 p-1.5 backdrop-blur-xl shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+      {tabs.map((t)=> {
+        const isActive = active===t.id;
         return (
-        <button key={t.label} onPointerDown={()=>{ sfx.click(); if(navigator.vibrate) navigator.vibrate(10); if(isShop) onChange("settings"); else onChange(t.id); }} className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-[14px] py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass ${isActive && !isShop ? "bg-brass text-[#1a1205] shadow" : "text-bone/60 hover:bg-bone/5"}`}>
-          <span className="relative">{t.icon}{t.badge && <span className="absolute -right-2 -top-1 rounded-full bg-alarm px-1 py-0.5 text-[7px] font-bold leading-none text-white">{t.badge}</span>}</span>
+        <button key={t.id} aria-current={isActive? "page": undefined} onPointerDown={()=>{ sfx.click(); if(typeof navigator!=="undefined" && (navigator as any).vibrate) (navigator as any).vibrate(10); onChange(t.id); }} className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-[14px] py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass transition ${isActive ? "bg-brass text-[#1a1205] shadow" : "text-bone/60 hover:bg-bone/5 hover:text-bone/90"}`}>
+          <span className="relative">{t.icon}{t.badge && <span className="absolute -right-2 -top-1 rounded-full bg-alarm px-1 py-0.5 text-[7px] font-bold leading-none text-white border border-white/20">{t.badge}</span>}</span>
           <span className="font-display text-[9px] tracking-[0.14em]">{t.label}</span>
         </button>
       )})}
-    </div>
+    </nav>
   );
 }
 
-function HomeViewContent({ onStages, onSettings, onHow, onPlay }: { onStages: () => void; onSettings: () => void; onHow: () => void; onPlay: () => void }) {
+function HomeViewContent({ onStages, onHow, onPlay }: { onStages: () => void; onHow: () => void; onPlay: () => void }) {
   const playRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { playRef.current?.focus(); }, []);
   const uiClick = ()=>{ sfx.click(); if(typeof navigator!=="undefined" && (navigator as any).vibrate) (navigator as any).vibrate(12); };
   return (
-    <div className="flex w-full max-w-[520px] flex-col gap-3 anim-fade-up">
-      {/* hero */}
-      <div className="panel rounded-[28px] p-5 sm:p-6">
-        <div className="flex items-center gap-3">
-          <LogoMark size={44} />
-          <div>
-            <div className="font-display text-[11px] tracking-[0.42em] text-brass">STEALTH • HEIST • MOBILE</div>
-            <h1 className="font-display text-[42px] font-bold leading-none tracking-[0.08em] sm:text-[54px]"><span className="text-bone">HUSH</span> <span className="brass-text">HAUL</span></h1>
+    <div className="flex w-full max-w-[520px] flex-col gap-3 anim-fade-up landscape:max-w-[860px] landscape:flex-row landscape:gap-4 landscape:items-stretch">
+      {/* LEFT: hero + PLAY — primary action, no nav duplication */}
+      <div className="flex flex-1 flex-col gap-3 landscape:min-w-0">
+        <div className="panel rounded-[28px] p-5 sm:p-6 landscape:p-5">
+          <div className="flex items-center gap-3">
+            <LogoMark size={44} />
+            <div>
+              <div className="font-display text-[11px] tracking-[0.42em] text-brass">STEALTH • HEIST • MOBILE</div>
+              <h1 className="font-display text-[42px] font-bold leading-none tracking-[0.08em] sm:text-[54px] landscape:text-[44px]"><span className="text-bone">HUSH</span> <span className="brass-text">HAUL</span></h1>
+            </div>
+          </div>
+          <p className="mt-2 text-[13px] leading-snug text-bone/65">Quiet hands. Cold nights. One clean exit — rebuilt for <span className="text-bone">landscape</span> phones.</p>
+          <div className="mt-4 flex items-center gap-2 text-[11px]">
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 font-medium tracking-[0.12em] text-emerald-300 border border-emerald-500/20">● ONLINE</span>
+            <span className="text-bone/40">•</span><span className="text-bone/55">v2.0 • PWA + APK</span>
+            <span className="ml-auto hidden landscape:inline text-bone/30">Landscape • 60fps</span>
+            <span className="ml-auto hidden sm:inline landscape:hidden text-bone/30">Portrait & landscape</span>
           </div>
         </div>
-        <p className="mt-2 text-[13px] leading-snug text-bone/65">Quiet hands. Cold nights. One clean exit — now rebuilt for phones.</p>
-        <div className="mt-4 flex items-center gap-2 text-[11px]">
-          <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 font-medium tracking-[0.12em] text-emerald-300 border border-emerald-500/20">● ONLINE</span>
-          <span className="text-bone/40">•</span><span className="text-bone/55">v2.0 • PWA + APK</span>
-          <span className="ml-auto hidden sm:inline text-bone/30">Portrait & landscape</span>
-        </div>
-      </div>
-
-      {/* big play — 60px thumb target, brass trinity feedback */}
-      <button ref={playRef} onPointerDown={()=>{ uiClick(); onPlay(); }} className="btn-brass pointer-events-auto relative flex w-full items-center justify-center gap-3 rounded-[20px] py-5 font-display text-[18px] font-bold tracking-[0.18em] shadow-[0_12px_30px_rgba(0,0,0,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass-lt active:scale-[0.98] transition-transform">
-        <span className="absolute inset-0 rounded-[20px] bg-white/0 hover:bg-white/5 transition" />
-        <Play className="h-6 w-6" fill="currentColor" /> PLAY
-        <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-bone text-[10px] font-bold text-[#1a1205] border border-brass/30">▶</span>
-      </button>
-      <div className=" -mt-1 text-center text-[11px] tracking-[0.14em] text-bone/45">M01 MAPLE BUNGALOW • TAP TO INFILTRATE</div>
-
-      {/* quick grid — 48-60px targets, thumb-friendly */}
-      <div className="grid grid-cols-3 gap-2">
-        <button onPointerDown={()=>{uiClick(); onStages();}} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass active:scale-[0.98] transition">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brass/15 text-brass border border-brass/20"><Map className="h-5 w-5" /></div>
-          <span className="font-display text-[11px] tracking-[0.16em] text-bone">STAGES</span><span className="text-[10px] text-bone/45">3 maps</span>
+        <button ref={playRef} onPointerDown={()=>{ uiClick(); onPlay(); }} className="btn-brass pointer-events-auto relative flex w-full items-center justify-center gap-3 rounded-[20px] py-5 font-display text-[18px] font-bold tracking-[0.18em] shadow-[0_12px_30px_rgba(0,0,0,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass-lt active:scale-[0.98] transition-transform landscape:py-6">
+          <span className="absolute inset-0 rounded-[20px] bg-white/0 hover:bg-white/5 transition" />
+          <Play className="h-6 w-6" fill="currentColor" /> PLAY
+          <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-bone text-[10px] font-bold text-[#1a1205] border border-brass/30">▶</span>
         </button>
-        <button onPointerDown={()=>{uiClick(); onHow();}} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4 active:scale-[0.98] transition">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-300 border border-sky-500/15"><BookOpen className="h-5 w-5" /></div>
-          <span className="font-display text-[11px] tracking-[0.16em] text-bone">HOW TO</span><span className="text-[10px] text-bone/45">60s guide</span>
-        </button>
-        <button onPointerDown={()=>{uiClick(); onSettings();}} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4 active:scale-[0.98] transition">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-bone/5 text-bone/70 border border-bone/10"><Settings className="h-5 w-5" /></div>
-          <span className="font-display text-[11px] tracking-[0.16em] text-bone">SETTINGS</span><span className="text-[10px] text-bone/45">Audio & more</span>
+        <div className="-mt-1 text-center text-[11px] tracking-[0.14em] text-bone/45">M01 MAPLE BUNGALOW • TAP TO INFILTRATE</div>
+        <button onPointerDown={()=>{uiClick(); onHow();}} className="pointer-events-auto mx-auto flex items-center gap-1.5 rounded-full border border-bone/10 bg-black/20 px-3 py-1.5 text-[11px] tracking-[0.14em] text-bone/60 hover:bg-bone/5 hover:text-bone/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass">
+          <BookOpen className="h-3.5 w-3.5" /> HOW TO PLAY <span className="text-bone/30">• 60s</span>
         </button>
       </div>
-
-      {/* daily / shop teaser */}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="panel flex items-center gap-3 rounded-2xl p-3">
+      {/* RIGHT: contextual promos — NO STAGES/SETTINGS duplication (those live in BottomNav only) */}
+      <div className="flex flex-1 flex-col gap-2 landscape:max-w-[320px] landscape:justify-center">
+        <div className="panel flex items-center gap-3 rounded-2xl p-3 border-brass/20 bg-gradient-to-br from-amber-500/10 to-orange-600/10">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white"><Crown className="h-5 w-5" /></div>
-          <div><div className="font-display text-[12px] font-semibold tracking-[0.12em]">DAILY HEIST</div><div className="text-[11px] text-bone/55">+200 coins today</div></div>
-          <ChevronRight className="ml-auto h-4 w-4 text-bone/30" />
+          <div className="flex-1"><div className="font-display text-[12px] font-semibold tracking-[0.12em]">DAILY HEIST</div><div className="text-[11px] text-bone/55">+200 coins today</div></div>
+          <ChevronRight className="h-4 w-4 text-bone/30" />
         </div>
-        <div className="panel flex items-center gap-3 rounded-2xl p-3">
+        <div className="panel rounded-2xl p-3">
+          <div className="flex items-center gap-2 text-[11px] tracking-[0.14em] text-bone/40"><Trophy className="h-3.5 w-3.5 text-brass" /> FEATURED STAGE</div>
+          <div className="mt-2 flex items-center gap-3">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/20 text-emerald-300"><Home className="h-6 w-6" /></div>
+            <div className="flex-1"><div className="font-display text-[13px] font-semibold">Maple Bungalow</div><div className="text-[11px] text-bone/50">Night • Suburbs • 3★</div></div>
+            <button onPointerDown={()=>{uiClick(); onStages();}} className="pointer-events-auto rounded-full bg-bone/10 px-3 py-1.5 text-[11px] font-medium tracking-[0.12em] text-bone hover:bg-bone/15">VIEW</button>
+          </div>
+        </div>
+        <div className="panel flex items-center gap-3 rounded-2xl p-3 opacity-90">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white"><ShoppingBag className="h-5 w-5" /></div>
-          <div><div className="font-display text-[12px] font-semibold tracking-[0.12em]">SHOP</div><div className="text-[11px] text-bone/55">Skins & tools</div></div>
-          <span className="ml-auto rounded-full bg-alarm px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] text-white">NEW</span>
+          <div className="flex-1"><div className="font-display text-[12px] font-semibold tracking-[0.12em]">SHOP</div><div className="text-[11px] text-bone/55">Skins & tools</div></div>
+          <span className="rounded-full bg-alarm px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] text-white">NEW</span>
+        </div>
+        <div className="hidden landscape:flex items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-[11px] text-bone/40 border border-bone/5">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse" /> Landscape: PLAY left, promos right — no duplicate nav
         </div>
       </div>
     </div>
@@ -296,6 +286,40 @@ function SettingsView({ s, onBack }: { s: HudState; onBack: () => void }) {
   );
 }
 
+function ShopView({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="panel-solid w-full max-w-[520px] rounded-[24px] p-4 anim-pop">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2"><ShoppingBag className="h-5 w-5 text-brass" /><h2 className="font-display text-[18px] font-semibold tracking-[0.16em]">SHOP</h2><span className="rounded-full bg-alarm px-2 py-0.5 text-[9px] font-bold tracking-[0.14em] text-white">NEW</span></div>
+        <button onPointerDown={onBack} className="btn-ghost pointer-events-auto rounded-full px-4 py-2 font-display text-[12px] tracking-[0.14em]">BACK</button>
+      </div>
+      <div className="mt-4 grid gap-3">
+        <div className="rounded-2xl border border-brass/20 bg-gradient-to-br from-amber-500/10 to-orange-600/10 p-4 flex gap-3 items-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white"><Crown className="h-6 w-6" /></div>
+          <div><div className="font-display text-[13px] font-semibold">Daily Heist Pass</div><div className="text-[11px] text-bone/60">+200 coins • 7-day streak</div></div>
+          <span className="ml-auto rounded-full bg-emerald-500 text-white px-2 py-1 text-[10px] font-bold">FREE</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            {n:"Shadow Suit", p:"800", c:"from-slate-700 to-slate-900", d:"-15% noise"},
+            {n:"Silent Soles", p:"500", c:"from-violet-600 to-fuchsia-700", d:"Dash quieter"},
+            {n:"Brass Kit", p:"1200", c:"from-amber-600 to-orange-700", d:"+1 loot slot"},
+            {n:"Night Vision", p:"2000", c:"from-emerald-700 to-teal-800", d:"FOV +10°"},
+          ].map(x=> (
+            <div key={x.n} className="rounded-2xl border border-bone/10 bg-black/20 p-3">
+              <div className={`h-16 rounded-xl bg-gradient-to-br ${x.c} flex items-center justify-center text-white/80`}><ShoppingBag className="h-6 w-6" /></div>
+              <div className="mt-2 font-display text-[12px] font-semibold">{x.n}</div>
+              <div className="text-[11px] text-bone/50">{x.d}</div>
+              <div className="mt-1 flex items-center gap-1 text-[11px]"><Coins className="h-3 w-3 text-amber-400" /> {x.p}</div>
+            </div>
+          ))}
+        </div>
+        <div className="rounded-xl bg-bone/5 p-3 text-center text-[11px] text-bone/40">Shop is preview UI — purchases hook to Supabase + Vercel. Extensible: add item = one object in array.</div>
+      </div>
+    </div>
+  );
+}
+
 export function Title({ s }: { s: HudState }) {
   const [how, setHow] = useState(false);
   const [view, setView] = useState<HomeView>("home");
@@ -319,7 +343,7 @@ export function Title({ s }: { s: HudState }) {
       {/* safe-area + anchors: top bar + centered stack */}
       <div className="fixed inset-0 z-30 flex flex-col" style={{ padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}>
         {/* top bar anchored */}
-        <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-6">
+        <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-6 landscape:py-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-1.5">
           <div className="flex items-center gap-2">
             <LogoMark size={28} />
             <span className="hidden sm:inline font-display text-[10px] tracking-[0.32em] text-brass">HUSH HAUL MOBILE</span>
@@ -329,14 +353,15 @@ export function Title({ s }: { s: HudState }) {
         </div>
 
         {/* center stack — anchor center, containers handle portrait vs landscape */}
-        <div className="flex flex-1 items-center justify-center p-3 sm:p-6 overflow-y-auto">
-          {view === "home" && <HomeViewContent onStages={()=>setView("stages")} onSettings={()=>setView("settings")} onHow={()=>setHow(true)} onPlay={()=>onPlay(1)} />}
+        <div className="flex flex-1 items-center justify-center p-3 sm:p-6 overflow-y-auto landscape:py-2 landscape:items-start landscape:pt-2 [@media(orientation:landscape)_and_(max-height:500px)]:items-start">
+          {view === "home" && <HomeViewContent onStages={()=>setView("stages")} onHow={()=>setHow(true)} onPlay={()=>onPlay(1)} />}
           {view === "stages" && <StagesView onBack={()=>setView("home")} onPlay={onPlay} />}
+          {view === "shop" && <ShopView onBack={()=>setView("home")} />}
           {view === "settings" && <SettingsView s={s} onBack={()=>setView("home")} />}
         </div>
 
         {/* AAA bottom nav + hint — thumb zone, safe-area, extensible */}
-        <div className="px-3 pb-[calc(env(safe-area-inset-bottom)+8px)] sm:px-6">
+        <div className="px-3 pb-[calc(env(safe-area-inset-bottom)+8px)] sm:px-6 landscape:pb-[calc(env(safe-area-inset-bottom)+4px)] landscape:pt-1">
           <BottomNav active={view} onChange={setView} />
           <div className="mt-1.5 flex items-center justify-center gap-2 text-[10px] tracking-[0.16em] text-bone/20">
             <span className="hidden sm:inline">TAP PLAY • DRAG STICK • HOLD CASE</span><span className="hidden sm:inline">•</span><span>PWA + APK • v2 PREMIUM</span>
@@ -345,6 +370,14 @@ export function Title({ s }: { s: HudState }) {
       </div>
 
       {how && <HowTo onClose={() => setHow(false)} />}
+      {/* Portrait rotate hint — landscape-first AAA: suggest rotate, per COD/PUBG */}
+      <div className="rotate-hint fixed inset-0 z-[60] flex-col items-center justify-center gap-3 bg-[#07090d]/90 p-6 text-center backdrop-blur-md pointer-events-none landscape:hidden">
+        <div className="rounded-2xl border border-brass/20 bg-black/40 p-4">
+          <div className="font-display text-[14px] tracking-[0.18em] text-brass-lt">ROTATE YOUR DEVICE</div>
+          <div className="mt-1 text-[12px] leading-snug text-bone/60">HUSH HAUL is built for <span className="text-bone/90">landscape</span> — like PUBG & COD Mobile.<br/>Turn your phone sideways for the best heist.</div>
+          <div className="mt-3 text-[16px]">↻</div>
+        </div>
+      </div>
     </>
   );
 }
