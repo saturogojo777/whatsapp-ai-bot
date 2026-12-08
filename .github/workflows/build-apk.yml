@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -35,11 +35,13 @@ jobs:
         run: |
           set -x
           echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "GITHUB_WORKSPACE=$GITHUB_WORKSPACE"
           mkdir -p android
           echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
           cat android/local.properties || true
           yes | sdkmanager --licenses 2>&1 | head -5 || true
           sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -20 || true
+          ls -lh $ANDROID_HOME/platforms/android-36 2>&1 | head -5 || true
 
       - name: Install deps
         run: npm ci
@@ -55,43 +57,63 @@ jobs:
           npx cap copy android
           npx cap sync android
           cat android/local.properties || true
+          cat android/app/build.gradle | head -30 || true
 
       - name: Build Debug APK
         working-directory: android
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace 2>&1 | tee ../gradle.log
-          echo "EXIT:$?" > ../gradle_exit.txt
-          ls -lh app/build/outputs/apk/debug/ 2>&1 | head -20 || true
-          find app/build -name "*.apk" -ls 2>&1 | head -20 || true
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee $GITHUB_WORKSPACE/gradle.log
+          EXIT=${PIPESTATUS[0]}
+          echo "EXIT:$EXIT" > $GITHUB_WORKSPACE/gradle_exit.txt
+          echo "--- gradle exit $EXIT ---" | tee -a $GITHUB_WORKSPACE/gradle.log
+          ls -lh $GITHUB_WORKSPACE/android/app/build/outputs/apk/debug/ 2>&1 | tee -a $GITHUB_WORKSPACE/gradle.log || true
+          find $GITHUB_WORKSPACE/android/app/build -name "*.apk" -ls 2>&1 | tee -a $GITHUB_WORKSPACE/gradle.log || true
+          cat $GITHUB_WORKSPACE/gradle_exit.txt
+          exit $EXIT
 
       - name: Show Gradle log
         if: always()
         run: |
-          echo "=== EXIT ==="; cat gradle_exit.txt || true
-          echo "=== TAIL ==="; tail -n 300 gradle.log || true
+          echo "=== EXIT ==="; cat $GITHUB_WORKSPACE/gradle_exit.txt 2>&1 || echo "no exit file"
+          echo "=== TAIL gradle.log ==="; tail -n 400 $GITHUB_WORKSPACE/gradle.log 2>&1 || echo "no log"
+          ls -lh $GITHUB_WORKSPACE/gradle.log $GITHUB_WORKSPACE/gradle_exit.txt 2>&1 || true
+          ls -lh android/app/build/outputs/apk/debug/ 2>&1 || true
 
       - name: Push logs and APK to repo
         if: always()
         run: |
           set -x
+          echo "GITHUB_WORKSPACE=$GITHUB_WORKSPACE"
+          ls -lh $GITHUB_WORKSPACE/gradle.log $GITHUB_WORKSPACE/gradle_exit.txt 2>&1 || true
+          ls -lh android/app/build/outputs/apk/debug/ 2>&1 || true
           git config user.name "arena-agent"
           git config user.email "arena-agent@users.noreply.github.com"
+          # copy logs to repo root for commit (they already are there)
+          cp $GITHUB_WORKSPACE/gradle.log ./gradle.log 2>&1 | head -5 || true
+          cp $GITHUB_WORKSPACE/gradle_exit.txt ./gradle-info.txt 2>&1 | head -5 || true
+          # APK
           mkdir -p apk || true
           if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
             cp android/app/build/outputs/apk/debug/app-debug.apk apk/hush-haul-debug.apk
             ls -lh apk/hush-haul-debug.apk
           else
-            echo "APK not found, listing build outputs:"
-            find android/app/build -type f 2>&1 | head -30 || true
-            ls -R android/app/build 2>&1 | head -100 || true
+            echo "APK not found, listing:"
+            find android/app/build -type f 2>&1 | head -40 || true
+            ls -R android/app/build 2>&1 | head -120 || true
           fi
-          cp gradle.log gradle-last-failure.log 2>&1 | head -5 || true
-          cp gradle_exit.txt gradle-info.txt 2>&1 | head -5 || true
-          git add gradle.log gradle-last-failure.log gradle-info.txt 2>&1 | head -20 || true
-          if [ -f apk/hush-haul-debug.apk ]; then git add apk/hush-haul-debug.apk || true; fi
+          # also keep a copy for artifact debugging
+          ls -lh ./gradle.log ./gradle-info.txt apk/ 2>&1 || true
           git status --short
-          git commit -m "ci: gradle log and apk $GITHUB_RUN_ID [skip ci]" || echo "no changes to commit"
+          git add gradle.log gradle-info.txt 2>&1 | head -20 || true
+          if [ -f apk/hush-haul-debug.apk ]; then git add apk/hush-haul-debug.apk || true; fi
+          git diff --cached --stat
+          git commit -m "ci: gradle log $GITHUB_RUN_ID [skip ci]" || echo "no changes to commit"
+          git log --oneline -3
+          echo "pushing..."
+          git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -40 || echo "push failed, retry with verbose"
+          # retry once if needed without masking
           git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -20 || true
 
       - name: Upload APK artifact
@@ -102,6 +124,7 @@ jobs:
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             gradle.log
+            gradle-info.txt
           if-no-files-found: warn
           retention-days: 30
 
