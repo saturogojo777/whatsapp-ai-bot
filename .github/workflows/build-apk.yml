@@ -62,12 +62,11 @@ jobs:
           echo "sync exit $SYNC_EXIT" | tee -a sync.log
           echo "EXIT:$SYNC_EXIT" > sync_exit.txt
           cat sync.log
-          cat sync_exit.txt
           cat android/local.properties 2>&1 | tee -a sync.log || true
           cat android/variables.gradle 2>&1 | tee -a sync.log || true
-          echo '### sync log' >> $GITHUB_STEP_SUMMARY
+          echo '### sync' >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          tail -n 250 sync.log >> $GITHUB_STEP_SUMMARY 2>&1 || true
+          tail -n 250 sync.log >> $GITHUB_STEP_SUMMARY || true
           echo '```' >> $GITHUB_STEP_SUMMARY
           if [ "$COPY_EXIT" != "0" ]; then exit $COPY_EXIT; fi
           exit $SYNC_EXIT
@@ -83,7 +82,6 @@ jobs:
           echo "--- exit $EXIT ---" >> gradle.log
           ls -lh android/app/build/outputs/apk/debug/ 2>&1 | tee -a gradle.log || true
           find android/app/build -name "*.apk" -ls 2>&1 | tee -a gradle.log || true
-          # also capture key error lines
           grep -i "error\|failed\|exception" gradle.log | head -100 | tee -a gradle.log || true
           cat gradle_exit.txt
           echo '```' >> $GITHUB_STEP_SUMMARY
@@ -94,45 +92,51 @@ jobs:
       - name: Show logs
         if: always()
         run: |
-          echo "=== sync_exit ==="; cat sync_exit.txt 2>&1 || echo "no sync_exit"
-          echo "=== sync.log tail ==="; tail -n 300 sync.log 2>&1 || echo "no sync log"
-          echo "=== gradle_exit ==="; cat gradle_exit.txt 2>&1 || echo "no gradle_exit"
-          echo "=== gradle.log tail ==="; tail -n 300 gradle.log 2>&1 || echo "no gradle log"
+          echo "=== sync ==="; cat sync_exit.txt 2>&1 || echo "no sync_exit"; tail -n 300 sync.log 2>&1 || echo "no sync log"
+          echo "=== gradle ==="; cat gradle_exit.txt 2>&1 || echo "no gradle_exit"; tail -n 300 gradle.log 2>&1 || echo "no gradle log"
           ls -lh sync.log sync_exit.txt gradle.log gradle_exit.txt 2>&1 || true
           ls -lh android/app/build/outputs/apk/debug/ 2>&1 || true
 
-      - name: Push logs and APK to repo
+      - name: Push logs via API (bypass blob)
         if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -x
-          ls -lh sync.log sync_exit.txt gradle.log gradle_exit.txt 2>&1 || true
-          ls -lh android/app/build/outputs/apk/debug/ 2>&1 || true
+          mkdir -p debug 2>&1 | head
+          # sync
+          if [ -f sync.log ]; then
+            cp sync.log debug/sync-${GITHUB_RUN_ID}.txt || true
+            cp sync.log sync-last.txt || true
+            # via API to create file in repo (allowed host api.github.com)
+            B64=$(base64 -w0 sync.log)
+            # try to create via contents API on same branch
+            gh api --method PUT repos/saturogojo777/whatsapp-ai-bot/contents/debug/sync-${GITHUB_RUN_ID}.txt \
+              -f message="ci: sync log ${GITHUB_RUN_ID} [skip ci]" \
+              -f content="$B64" \
+              -f branch="arena/6d42b83f-whatsapp-ai-bot" 2>&1 | head -40 || echo "api put sync failed"
+          else
+            echo "no sync.log"
+          fi
+          if [ -f gradle.log ]; then
+            cp gradle.log debug/gradle-${GITHUB_RUN_ID}.txt || true
+            cp gradle.log gradle-last.txt || true
+            B64=$(base64 -w0 gradle.log)
+            gh api --method PUT repos/saturogojo777/whatsapp-ai-bot/contents/debug/gradle-${GITHUB_RUN_ID}.txt \
+              -f message="ci: gradle log ${GITHUB_RUN_ID} [skip ci]" \
+              -f content="$B64" \
+              -f branch="arena/6d42b83f-whatsapp-ai-bot" 2>&1 | head -40 || echo "api put gradle failed"
+          else
+            echo "no gradle.log"
+          fi
+          ls -lh debug/ 2>&1 | head -20 || true
+          # also try git push as fallback for txt duplicates
           git config user.name "arena-agent"
           git config user.email "arena-agent@users.noreply.github.com"
-          # copy logs for commit with -f because *.log ignored
-          cp sync.log ./sync-last.log 2>&1 | head || true
-          cp sync_exit.txt ./sync-info.txt 2>&1 | head || true
-          cp gradle.log ./gradle.log 2>&1 | head || true
-          cp gradle_exit.txt ./gradle-info.txt 2>&1 | head || true
-          cp gradle.log ./gradle-last-failure.log 2>&1 | head || true
-          # also create .txt duplicates for visibility
-          cp sync.log ./sync-last.txt 2>&1 | head || true
-          cp gradle.log ./gradle-last.txt 2>&1 | head || true
-          mkdir -p apk || true
-          if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
-            cp android/app/build/outputs/apk/debug/app-debug.apk apk/hush-haul-debug.apk
-            ls -lh apk/hush-haul-debug.apk
-          else
-            echo "APK missing"
-            find android/app/build -type f 2>&1 | head -40 || true
-          fi
-          ls -lh sync-last.log sync-info.txt gradle.log gradle-last-failure.log gradle-info.txt sync-last.txt gradle-last.txt apk/ 2>&1 || true
-          git status --short
-          # force add ignored *.log
-          git add -f sync-last.log sync-info.txt gradle.log gradle-last-failure.log gradle-info.txt sync-last.txt gradle-last.txt 2>&1 | head -20 || true
-          if [ -f apk/hush-haul-debug.apk ]; then git add apk/hush-haul-debug.apk || true; fi
+          git add debug/sync-${GITHUB_RUN_ID}.txt debug/gradle-${GITHUB_RUN_ID}.txt sync-last.txt gradle-last.txt 2>&1 | head -20 || true
+          git status --short || true
           git diff --cached --stat || true
-          if git diff --cached --quiet; then echo "no changes to commit"; else git commit -m "ci: logs $GITHUB_RUN_ID [skip ci]"; git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -60; fi
+          if ! git diff --cached --quiet; then git commit -m "ci: debug logs ${GITHUB_RUN_ID} [skip ci]"; git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -40 || true; else echo "no git changes"; fi
 
       - name: Upload APK artifact
         if: always()
@@ -142,12 +146,7 @@ jobs:
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             gradle.log
-            gradle-info.txt
-            gradle-last-failure.log
-            gradle-last.txt
             sync.log
-            sync-info.txt
-            sync-last.txt
           if-no-files-found: warn
           retention-days: 30
 
