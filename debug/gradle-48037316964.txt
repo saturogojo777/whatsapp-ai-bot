@@ -1,0 +1,6 @@
+=== gradlew assembleDebug ===
+/home/runner/work/_temp/848ba255-8b79-4d9f-ace5-1016369a5b5a.sh: line 6: ./android/gradlew: No such file or directory
+--- exit 127 ---
+ls: cannot access 'android/app/build/outputs/apk/debug/': No such file or directory
+find: ‘android/app/build’: No such file or directory
+EXIT:127
