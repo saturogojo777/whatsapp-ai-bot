@@ -26,23 +26,35 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-        # fallback if fails, ubuntu already has SDK — continue
         continue-on-error: true
 
-      - name: Accept Android licenses & install platforms
+      - name: Accept Android licenses
         run: |
           yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
-          sdkmanager --list | head -20 || true
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -la $ANDROID_HOME || true
 
       - name: Install deps
         run: npm ci
 
       - name: Build web
-        run: npm run build
+        run: |
+          npm run build
+          ls -lh dist/ | head -20
+          ls -lh dist/assets/*.js | head -5
+          cat public/manifest.json
 
-      - name: Sync Capacitor
-        run: npx cap copy android && npx cap sync android
+      - name: Sync Capacitor (verbose)
+        run: |
+          npx cap --version || true
+          ls -la android/ | head -20
+          cat capacitor.config.json
+          npx cap copy android --verbose || npx cap copy android
+          echo "--- copy done, ls android/app/src/main/assets ---"
+          ls -R android/app/src/main/assets 2>&1 | head -40
+          npx cap sync android --verbose || npx cap sync android
+          echo "--- sync done ---"
 
       - name: Build Debug APK
         working-directory: android
