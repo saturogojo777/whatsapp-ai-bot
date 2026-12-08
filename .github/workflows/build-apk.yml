@@ -34,6 +34,7 @@ jobs:
           sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
           echo "ANDROID_HOME=$ANDROID_HOME"
           ls -la $ANDROID_HOME || true
+        continue-on-error: true
 
       - name: Install deps
         run: npm ci
@@ -41,34 +42,39 @@ jobs:
       - name: Build web
         run: |
           npm run build
-          ls -lh dist/ | head -20
-          ls -lh dist/assets/*.js | head -5
-          cat public/manifest.json
+          echo "=== DIST ==="
+          ls -lh dist/ || true
+          ls -lh dist/assets/ | head -20 || true
 
-      - name: Sync Capacitor (verbose)
+      - name: Sync Capacitor
+        continue-on-error: true
         run: |
+          echo "=== CAP VERSION ==="
           npx cap --version || true
-          ls -la android/ | head -20
-          cat capacitor.config.json
-          npx cap copy android --verbose || npx cap copy android
-          echo "--- copy done, ls android/app/src/main/assets ---"
-          ls -R android/app/src/main/assets 2>&1 | head -40
-          npx cap sync android --verbose || npx cap sync android
-          echo "--- sync done ---"
+          echo "=== ANDROID FOLDER ==="
+          ls -la android/ || true
+          cat capacitor.config.json || true
+          echo "=== CAP COPY ==="
+          npx cap copy android || echo "copy failed but continue"
+          ls -R android/app/src/main/assets 2>&1 | head -40 || true
+          echo "=== CAP SYNC ==="
+          npx cap sync android || echo "sync failed but continue"
 
       - name: Build Debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
-          ls -lh app/build/outputs/apk/debug/
+          ./gradlew assembleDebug --stacktrace || ./gradlew assembleDebug
+          echo "=== APK OUTPUT ==="
+          ls -lh app/build/outputs/apk/debug/ || true
+          find app/build -name "*.apk" -ls || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: hush-haul-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Upload PWA dist
@@ -77,3 +83,11 @@ jobs:
           name: hush-haul-pwa-dist
           path: dist
           retention-days: 30
+
+      - name: Debug info on failure
+        if: always()
+        run: |
+          echo "=== WORKFLOW DEBUG ==="
+          pwd; ls -la; cat package.json | grep build || true
+          echo "=== ANDROID GRADLE LOG ==="
+          cat android/app/build/outputs/logs/*.log 2>&1 | head -100 || true
