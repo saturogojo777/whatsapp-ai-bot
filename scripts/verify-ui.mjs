@@ -43,6 +43,11 @@ test('HomeViewContent does NOT duplicate STAGES/SETTINGS grid (no duplication)',
   // no debug/dev annotation in production UI — user feedback 2026-12-08
   assert(!hvc.includes('Landscape: PLAY left'), 'debug note still present — should be removed, only game text allowed')
   assert(!screens.includes('Landscape • 60fps'), 'Landscape • 60fps meta text should not show in Home header')
+  // game-only hero: no ONLINE/PWA/rebuild technical labels in hero panel (user feedback Roman Urdu 2026-12-08)
+  assert(!hvc.includes('● ONLINE') && !hvc.includes('ONLINE'), 'hero still has ONLINE — should be game-only')
+  assert(!hvc.includes('PWA + APK'), 'hero still has PWA+APK — game-only hero')
+  assert(!hvc.includes('rebuild for'), 'hero still has rebuild for landscape — game-only hero')
+  assert(hvc.includes('HEIRLOOM') || hvc.includes('M01'), 'hero should show mission target (Heirloom/M01) — professional game info')
 })
 
 test('Title layout: safe-area + anchors + thumb zone', ()=>{

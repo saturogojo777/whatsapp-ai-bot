@@ -141,11 +141,11 @@ function HomeViewContent({ onStages, onHow, onPlay }: { onStages: () => void; on
               <h1 className="font-display text-[42px] font-bold leading-none tracking-[0.08em] sm:text-[54px] landscape:text-[44px]"><span className="text-bone">HUSH</span> <span className="brass-text">HAUL</span></h1>
             </div>
           </div>
-          <p className="mt-2 text-[13px] leading-snug text-bone/65">Quiet hands. Cold nights. One clean exit — rebuilt for <span className="text-bone">landscape</span> phones.</p>
-          <div className="mt-4 flex items-center gap-2 text-[11px]">
-            <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 font-medium tracking-[0.12em] text-emerald-300 border border-emerald-500/20">● ONLINE</span>
-            <span className="text-bone/40">•</span><span className="text-bone/55">v2.0 • PWA + APK</span>
-
+          <p className="mt-2 text-[13px] leading-snug text-bone/65">Quiet hands. Cold nights. One clean exit.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 font-display text-[10px] font-semibold tracking-[0.14em] text-emerald-300 border border-emerald-500/20">M01 • READY</span>
+            <span className="rounded-full bg-bone/5 px-2.5 py-1 text-[11px] tracking-[0.12em] text-bone/60 border border-bone/10">NIGHT • SUBURBS • 3★</span>
+            <span className="ml-auto flex items-center gap-1.5 rounded-full bg-brass/10 px-2.5 py-1 text-[11px] tracking-[0.12em] text-brass-lt border border-brass/20"><Gem className="h-3.5 w-3.5" /> HEIRLOOM CLOCK • $1,500</span>
           </div>
         </div>
         <button ref={playRef} onPointerDown={()=>{ uiClick(); onPlay(); }} className="btn-brass pointer-events-auto relative flex w-full items-center justify-center gap-3 rounded-[20px] py-5 font-display text-[18px] font-bold tracking-[0.18em] shadow-[0_12px_30px_rgba(0,0,0,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass-lt active:scale-[0.98] transition-transform landscape:py-6">

@@ -89,3 +89,41 @@ Pro reference checks:
 - Only game text in Home: Quiet hands... / ONLINE / DAILY HEIST / FEATURED / SHOP ✅
 - Safe-area thumb zone, focus trap, landscape HUD ✅
 
+
+
+## Patch 2026-12-08 Roman Urdu — hero game-only (per screenshot feedback)
+- Removed hero technical row: `● ONLINE` + `v2.0 • PWA + APK` + `rebuild for landscape phones` — per user: *sirf game k related texts*
+- New hero pills (pure game lore, professionals pattern):
+  - `M01 • READY` emerald badge (mission state)
+  - `NIGHT • SUBURBS • 3★` bone pill (context/difficulty)
+  - `HEIRLOOM CLOCK • $1,500` brass pill with Gem icon (target loot)
+- Tagline now only: `Quiet hands. Cold nights. One clean exit.` — clean lore
+- Khali jagah analysis: TopBar coins/gems already show economy (Supercell pattern), hero now fills previous empty ONLINE row with mission target — no wasted space, pyramid IA kept.
+- Verify: `grep ONLINE` hero 0, `grep rebuild` 0, `grep HEIRLOOM` 1 → hero PASS
+- Build 1,741.86kB gzip481.75k CSS63.21k PWA44 2179.60K ✓ — LIVE 5173 200 OK
+- Tests 8/8 PASS
+```
+✅ BottomNav is single source of truth: 4 distinct HomeView ids
+✅ HomeViewContent does NOT duplicate STAGES/SETTINGS grid (no duplication)
+✅ Title layout: safe-area + anchors + thumb zone
+✅ Stage & Shop extensibility: one-file add pattern
+✅ Manifest enforces landscape
+✅ MobileControls phase-gated hidden on Home (no overlap with BottomNav/SHOP)
+✅ Index CSS: landscape helpers + rotate hint + zoom scaling
+✅ Build: dist exists and not oversized warning ignored
+
+── Results: 8 passed, 0 failed out of 8 ──
+
+Viewport matrix (expand + anchors, 60-80px thumb targets):
+  • 1280×720  (HD landscape)     → CENTER expand, TopBar anchor top, BottomNav anchor bottom, safe-area insets
+  • 1920×1080 (FHD)              → same, hero 54px PLAY 60px target, hud-zoom 1.15
+  • 2560×1080 (ultrawide)        → same, max-w 860 expand, promos 320 right column
+  • 390×844 portrait (iPhone)    → rotate-hint visible, PWA landscape forces rotate
+  • 844×390 landscape (iPhone)   → joystick maxR44 left thumb zone, CASE right, BottomNav thumb zone
+
+Pro reference checks:
+  • Supercell: 60-80px action, pyramid IA (Play > stages/shop), thumb bottom nav ✓
+  • Genshin: layered glass panels, brass gradient ink→bone ✓
+  • PUBG/COD: landscape-first HUD, joystick left + tap right, not portrait ✓
+
+```
