@@ -1,0 +1,7 @@
+{
+  "appId": "com.hushhaul.mobile",
+  "appName": "HUSH HAUL Mobile",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": { "androidScheme": "https" }
+}

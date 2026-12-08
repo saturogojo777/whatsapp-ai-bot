@@ -1,0 +1,14 @@
+{
+  "name": "HUSH HAUL — Mobile",
+  "short_name": "HUSH HAUL",
+  "description": "Top-down stealth heist — steal the Heirloom Brass Clock and vanish. Mobile edition.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#07090d",
+  "theme_color": "#c8a15a",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
