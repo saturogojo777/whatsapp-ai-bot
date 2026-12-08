@@ -53,10 +53,26 @@ jobs:
       - name: Ensure Android platform
         run: |
           set -x
-          ls -la android/ 2>&1 | head -30 || true
-          if [ ! -f android/variables.gradle ]; then
-            echo "variables.gradle missing — creating"
-            cat > android/variables.gradle <<'EOF'
+          ls -la android/ 2>&1 | head -40 || true
+          # if gradlew missing, platform not added
+          if [ ! -f android/gradlew ]; then
+            echo "gradlew missing — running npx cap add android"
+            # remove empty android dir's local.properties that would block add? keep it
+            # cap add will recreate structure, so backup local.properties
+            cp android/local.properties /tmp/lp 2>&1 || true
+            npx cap add android 2>&1 | head -150 || true
+            # restore local.properties
+            cp /tmp/lp android/local.properties 2>&1 || true
+            cat android/local.properties 2>&1 | head -5 || true
+            ls -la android/ 2>&1 | head -40 || true
+            ls -la android/app/ 2>&1 | head -20 || true
+          else
+            echo "gradlew exists"
+            ls -lh android/gradlew || true
+          fi
+          # ensure variables.gradle has 36
+          echo "ensuring variables.gradle compileSdk 36"
+          cat > android/variables.gradle <<'EOF'
           ext {
               minSdkVersion = 24
               compileSdkVersion = 36
@@ -74,17 +90,13 @@ jobs:
               cordovaAndroidVersion = '14.0.1'
           }
           EOF
-            cat android/variables.gradle
-          else
-            echo "variables.gradle exists"
-            cat android/variables.gradle
+          cat android/variables.gradle
+          # ensure local.properties still there
+          if [ ! -f android/local.properties ]; then
+            echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
           fi
-          if [ ! -f android/build.gradle ]; then
-            echo "android platform missing — running cap add"
-            npx cap add android 2>&1 | head -100 || true
-            cat android/variables.gradle 2>&1 | head -20 || true
-          fi
-          ls -la android/ 2>&1 | head -30 || true
+          cat android/local.properties
+          ls -la android/ 2>&1 | head -40 || true
 
       - name: Sync Capacitor
         run: |
@@ -115,6 +127,7 @@ jobs:
           set -o pipefail
           touch gradle.log
           chmod +x android/gradlew || true
+          ls -lh android/gradlew || true
           echo "=== gradlew assembleDebug ===" | tee gradle.log
           ./android/gradlew -p android assembleDebug --stacktrace 2>&1 | tee -a gradle.log
           EXIT=${PIPESTATUS[0]}
@@ -127,7 +140,6 @@ jobs:
           echo '```' >> $GITHUB_STEP_SUMMARY
           tail -n 300 gradle.log >> $GITHUB_STEP_SUMMARY || true
           echo '```' >> $GITHUB_STEP_SUMMARY
-          # ensure file exists for next steps
           ls -lh gradle.log gradle_exit.txt
           exit $EXIT
 
@@ -138,7 +150,6 @@ jobs:
           echo "=== gradle ==="; cat gradle_exit.txt 2>&1 || echo "no gradle_exit"; tail -n 500 gradle.log 2>&1 || echo "no gradle log"
           ls -lh sync.log sync_exit.txt gradle.log gradle_exit.txt 2>&1 || true
           ls -lh android/app/build/outputs/apk/debug/ 2>&1 || true
-          ls -R android/app/build 2>&1 | head -80 || true
 
       - name: Push logs via API (bypass blob)
         if: always()
@@ -148,7 +159,6 @@ jobs:
           set -x
           pwd
           ls -lh sync.log sync_exit.txt gradle.log gradle_exit.txt 2>&1 || true
-          ls -lh android/app/build/outputs/apk/debug/ 2>&1 || true
           mkdir -p debug 2>&1 | head
           if [ -f sync.log ]; then
             cp sync.log debug/sync-${GITHUB_RUN_ID}.txt || true
@@ -158,9 +168,6 @@ jobs:
               -f message="ci: sync log ${GITHUB_RUN_ID} [skip ci]" \
               -f content="$B64" \
               -f branch="arena/6d42b83f-whatsapp-ai-bot" 2>&1 | head -40 || echo "api put sync failed"
-          else
-            echo "no sync.log to push"
-            echo "no sync log" | base64 -w0 > /tmp/b64 || true
           fi
           if [ -f gradle.log ]; then
             cp gradle.log debug/gradle-${GITHUB_RUN_ID}.txt || true
@@ -171,11 +178,11 @@ jobs:
               -f content="$B64" \
               -f branch="arena/6d42b83f-whatsapp-ai-bot" 2>&1 | head -40 || echo "api put gradle failed"
           else
-            echo "no gradle.log to push — creating empty for debug"
-            echo "GRADLE LOG MISSING at $(date)" > gradle.log
+            echo "no gradle.log"
+            echo "GRADLE MISSING" > gradle.log
             B64=$(base64 -w0 gradle.log)
             gh api --method PUT repos/saturogojo777/whatsapp-ai-bot/contents/debug/gradle-${GITHUB_RUN_ID}.txt \
-              -f message="ci: gradle log missing ${GITHUB_RUN_ID} [skip ci]" \
+              -f message="ci: gradle missing ${GITHUB_RUN_ID} [skip ci]" \
               -f content="$B64" \
               -f branch="arena/6d42b83f-whatsapp-ai-bot" 2>&1 | head -40 || true
           fi
