@@ -39,7 +39,7 @@ jobs:
           echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
           cat android/local.properties || true
           yes | sdkmanager --licenses 2>&1 | head -5 || true
-          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -5 || true
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -20 || true
 
       - name: Install deps
         run: npm ci
@@ -61,25 +61,38 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace 2>&1 | tee ../gradle.log
-          ls -lh app/build/outputs/apk/debug/ || true
+          echo "EXIT:$?" > ../gradle_exit.txt
+          ls -lh app/build/outputs/apk/debug/ 2>&1 | head -20 || true
+          find app/build -name "*.apk" -ls 2>&1 | head -20 || true
 
       - name: Show Gradle log
         if: always()
         run: |
-          echo "=== GRADLE TAIL ==="; tail -n 100 gradle.log || true
+          echo "=== EXIT ==="; cat gradle_exit.txt || true
+          echo "=== TAIL ==="; tail -n 300 gradle.log || true
 
-      - name: Push APK to repo for Drive
-        if: success()
+      - name: Push logs and APK to repo
+        if: always()
         run: |
           set -x
-          mkdir -p apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk apk/hush-haul-debug.apk
-          ls -lh apk/hush-haul-debug.apk
           git config user.name "arena-agent"
           git config user.email "arena-agent@users.noreply.github.com"
-          git add apk/hush-haul-debug.apk
-          git commit -m "apk: hush-haul debug apk $GITHUB_RUN_ID [skip ci]" || echo "no commit needed"
-          git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot || echo "push failed"
+          mkdir -p apk || true
+          if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp android/app/build/outputs/apk/debug/app-debug.apk apk/hush-haul-debug.apk
+            ls -lh apk/hush-haul-debug.apk
+          else
+            echo "APK not found, listing build outputs:"
+            find android/app/build -type f 2>&1 | head -30 || true
+            ls -R android/app/build 2>&1 | head -100 || true
+          fi
+          cp gradle.log gradle-last-failure.log 2>&1 | head -5 || true
+          cp gradle_exit.txt gradle-info.txt 2>&1 | head -5 || true
+          git add gradle.log gradle-last-failure.log gradle-info.txt 2>&1 | head -20 || true
+          if [ -f apk/hush-haul-debug.apk ]; then git add apk/hush-haul-debug.apk || true; fi
+          git status --short
+          git commit -m "ci: gradle log and apk $GITHUB_RUN_ID [skip ci]" || echo "no changes to commit"
+          git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -20 || true
 
       - name: Upload APK artifact
         if: always()
