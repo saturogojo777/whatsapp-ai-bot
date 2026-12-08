@@ -157,28 +157,16 @@ jobs:
           if [ -f sync.log ]; then
             cp sync.log debug/sync-${GITHUB_RUN_ID}.txt || true
             cp sync.log sync-last.txt || true
-            B64=$(base64 -w0 sync.log)
-            gh api --method PUT repos/saturogojo777/whatsapp-ai-bot/contents/debug/sync-${GITHUB_RUN_ID}.txt \
-              -f message="ci: sync log ${GITHUB_RUN_ID} [skip ci]" \
-              -f content="$B64" \
-              -f branch="arena/6d42b83f-whatsapp-ai-bot" 2>&1 | head -40 || echo "api put sync failed"
+          else
+            echo "no sync.log"
           fi
           if [ -f gradle.log ]; then
             cp gradle.log debug/gradle-${GITHUB_RUN_ID}.txt || true
             cp gradle.log gradle-last.txt || true
-            B64=$(base64 -w0 gradle.log)
-            gh api --method PUT repos/saturogojo777/whatsapp-ai-bot/contents/debug/gradle-${GITHUB_RUN_ID}.txt \
-              -f message="ci: gradle log ${GITHUB_RUN_ID} [skip ci]" \
-              -f content="$B64" \
-              -f branch="arena/6d42b83f-whatsapp-ai-bot" 2>&1 | head -40 || echo "api put gradle failed"
           else
             echo "no gradle.log"
             echo "GRADLE MISSING" > gradle.log
-            B64=$(base64 -w0 gradle.log)
-            gh api --method PUT repos/saturogojo777/whatsapp-ai-bot/contents/debug/gradle-${GITHUB_RUN_ID}.txt \
-              -f message="ci: gradle missing ${GITHUB_RUN_ID} [skip ci]" \
-              -f content="$B64" \
-              -f branch="arena/6d42b83f-whatsapp-ai-bot" 2>&1 | head -40 || true
+            cp gradle.log debug/gradle-${GITHUB_RUN_ID}.txt || true
           fi
           ls -lh debug/ 2>&1 | head -20 || true
           git config user.name "arena-agent"
@@ -205,8 +193,9 @@ jobs:
               ls -R android 2>&1 | head -100 || true
             fi
           fi
-          git add debug/sync-${GITHUB_RUN_ID}.txt debug/gradle-${GITHUB_RUN_ID}.txt sync-last.txt gradle-last.txt 2>&1 | head -20 || true
-          if [ -f apk/hush-haul-debug.apk ]; then git add apk/hush-haul-debug.apk 2>&1 | head -20 || true; fi
+          git add -f debug/sync-${GITHUB_RUN_ID}.txt debug/gradle-${GITHUB_RUN_ID}.txt sync-last.txt gradle-last.txt 2>&1 | head -20 || true
+          if [ -f apk/hush-haul-debug.apk ]; then git add -f apk/hush-haul-debug.apk 2>&1 | head -20 || true; fi
+          if [ -f debug/app-debug-${GITHUB_RUN_ID}.apk ]; then git add -f debug/app-debug-${GITHUB_RUN_ID}.apk 2>&1 | head -20 || true; fi
           git status --short || true
           git diff --cached --stat || true
           if ! git diff --cached --quiet; then git commit -m "ci: debug logs + apk ${GITHUB_RUN_ID} [skip ci]"; git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -60 || true; else echo "no git changes"; fi
