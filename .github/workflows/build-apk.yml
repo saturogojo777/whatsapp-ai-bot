@@ -35,7 +35,6 @@ jobs:
         run: |
           set -x
           echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "GITHUB_WORKSPACE=$GITHUB_WORKSPACE"
           mkdir -p android
           echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
           cat android/local.properties
@@ -54,24 +53,18 @@ jobs:
       - name: Sync Capacitor
         run: |
           set -o pipefail
-          echo "cap version"
           npx cap --version 2>&1 | tee sync.log || true
-          echo "cap copy"
           npx cap copy android 2>&1 | tee -a sync.log
           COPY_EXIT=${PIPESTATUS[0]}
           echo "copy exit $COPY_EXIT" | tee -a sync.log
-          echo "cap sync"
           npx cap sync android 2>&1 | tee -a sync.log
           SYNC_EXIT=${PIPESTATUS[0]}
           echo "sync exit $SYNC_EXIT" | tee -a sync.log
           echo "EXIT:$SYNC_EXIT" > sync_exit.txt
           cat sync.log
           cat sync_exit.txt
-          echo "local.properties:"
           cat android/local.properties 2>&1 | tee -a sync.log || true
-          echo "variables.gradle:" 
           cat android/variables.gradle 2>&1 | tee -a sync.log || true
-          # summary
           echo '### sync log' >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
           tail -n 250 sync.log >> $GITHUB_STEP_SUMMARY 2>&1 || true
@@ -90,9 +83,11 @@ jobs:
           echo "--- exit $EXIT ---" >> gradle.log
           ls -lh android/app/build/outputs/apk/debug/ 2>&1 | tee -a gradle.log || true
           find android/app/build -name "*.apk" -ls 2>&1 | tee -a gradle.log || true
+          # also capture key error lines
+          grep -i "error\|failed\|exception" gradle.log | head -100 | tee -a gradle.log || true
           cat gradle_exit.txt
           echo '```' >> $GITHUB_STEP_SUMMARY
-          tail -n 200 gradle.log >> $GITHUB_STEP_SUMMARY || true
+          tail -n 250 gradle.log >> $GITHUB_STEP_SUMMARY || true
           echo '```' >> $GITHUB_STEP_SUMMARY
           exit $EXIT
 
@@ -114,13 +109,15 @@ jobs:
           ls -lh android/app/build/outputs/apk/debug/ 2>&1 || true
           git config user.name "arena-agent"
           git config user.email "arena-agent@users.noreply.github.com"
-          # copy logs for commit
+          # copy logs for commit with -f because *.log ignored
           cp sync.log ./sync-last.log 2>&1 | head || true
           cp sync_exit.txt ./sync-info.txt 2>&1 | head || true
           cp gradle.log ./gradle.log 2>&1 | head || true
           cp gradle_exit.txt ./gradle-info.txt 2>&1 | head || true
-          # also keep gradle-last
           cp gradle.log ./gradle-last-failure.log 2>&1 | head || true
+          # also create .txt duplicates for visibility
+          cp sync.log ./sync-last.txt 2>&1 | head || true
+          cp gradle.log ./gradle-last.txt 2>&1 | head || true
           mkdir -p apk || true
           if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
             cp android/app/build/outputs/apk/debug/app-debug.apk apk/hush-haul-debug.apk
@@ -129,12 +126,13 @@ jobs:
             echo "APK missing"
             find android/app/build -type f 2>&1 | head -40 || true
           fi
-          ls -lh sync-last.log sync-info.txt gradle.log gradle-last-failure.log gradle-info.txt apk/ 2>&1 || true
+          ls -lh sync-last.log sync-info.txt gradle.log gradle-last-failure.log gradle-info.txt sync-last.txt gradle-last.txt apk/ 2>&1 || true
           git status --short
-          git add sync-last.log sync-info.txt gradle.log gradle-last-failure.log gradle-info.txt 2>&1 | head -20 || true
+          # force add ignored *.log
+          git add -f sync-last.log sync-info.txt gradle.log gradle-last-failure.log gradle-info.txt sync-last.txt gradle-last.txt 2>&1 | head -20 || true
           if [ -f apk/hush-haul-debug.apk ]; then git add apk/hush-haul-debug.apk || true; fi
           git diff --cached --stat || true
-          if git diff --cached --quiet; then echo "no changes"; else git commit -m "ci: sync+gradle logs $GITHUB_RUN_ID [skip ci]"; git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -40; fi
+          if git diff --cached --quiet; then echo "no changes to commit"; else git commit -m "ci: logs $GITHUB_RUN_ID [skip ci]"; git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -60; fi
 
       - name: Upload APK artifact
         if: always()
@@ -146,8 +144,10 @@ jobs:
             gradle.log
             gradle-info.txt
             gradle-last-failure.log
+            gradle-last.txt
             sync.log
             sync-info.txt
+            sync-last.txt
           if-no-files-found: warn
           retention-days: 30
 
