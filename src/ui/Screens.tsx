@@ -145,8 +145,7 @@ function HomeViewContent({ onStages, onHow, onPlay }: { onStages: () => void; on
           <div className="mt-4 flex items-center gap-2 text-[11px]">
             <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 font-medium tracking-[0.12em] text-emerald-300 border border-emerald-500/20">● ONLINE</span>
             <span className="text-bone/40">•</span><span className="text-bone/55">v2.0 • PWA + APK</span>
-            <span className="ml-auto hidden landscape:inline text-bone/30">Landscape • 60fps</span>
-            <span className="ml-auto hidden sm:inline landscape:hidden text-bone/30">Portrait & landscape</span>
+
           </div>
         </div>
         <button ref={playRef} onPointerDown={()=>{ uiClick(); onPlay(); }} className="btn-brass pointer-events-auto relative flex w-full items-center justify-center gap-3 rounded-[20px] py-5 font-display text-[18px] font-bold tracking-[0.18em] shadow-[0_12px_30px_rgba(0,0,0,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass-lt active:scale-[0.98] transition-transform landscape:py-6">
@@ -178,9 +177,6 @@ function HomeViewContent({ onStages, onHow, onPlay }: { onStages: () => void; on
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white"><ShoppingBag className="h-5 w-5" /></div>
           <div className="flex-1"><div className="font-display text-[12px] font-semibold tracking-[0.12em]">SHOP</div><div className="text-[11px] text-bone/55">Skins & tools</div></div>
           <span className="rounded-full bg-alarm px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] text-white">NEW</span>
-        </div>
-        <div className="hidden landscape:flex items-center gap-2 rounded-xl bg-black/20 px-3 py-2 text-[11px] text-bone/40 border border-bone/5">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse" /> Landscape: PLAY left, promos right — no duplicate nav
         </div>
       </div>
     </div>

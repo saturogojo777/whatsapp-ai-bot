@@ -40,6 +40,9 @@ test('HomeViewContent does NOT duplicate STAGES/SETTINGS grid (no duplication)',
   assert(hvc.includes('landscape:flex-row') || hvc.includes('landscape:max-w'), 'HomeViewContent missing landscape: responsive classes')
   // Should contain HOW TO link but not as nav duplicate
   assert(hvc.includes('HOW TO PLAY'), 'HOW TO PLAY link missing')
+  // no debug/dev annotation in production UI — user feedback 2026-12-08
+  assert(!hvc.includes('Landscape: PLAY left'), 'debug note still present — should be removed, only game text allowed')
+  assert(!screens.includes('Landscape • 60fps'), 'Landscape • 60fps meta text should not show in Home header')
 })
 
 test('Title layout: safe-area + anchors + thumb zone', ()=>{

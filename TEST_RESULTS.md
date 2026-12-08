@@ -1,14 +1,9 @@
-# Test Results — HUSH HAUL Mobile v2.1 Landscape
+# Test Results — HUSH HAUL Mobile v2.1 Landscape (patch 2026-12-08)
 
-Generated: 2026-12-08 UTC — branch `arena/6d42b83f-whatsapp-ai-bot`
+Generated: 2026-12-08 UTC — branch `arena/6d42b83f-whatsapp-ai-bot` — fix: removed debug annotation per user feedback
 
 ## Build
-dist/assets/oswald-latin-ext-500-normal-QdEKgtiz.woff2        12.04 kB
-dist/assets/oswald-latin-700-normal-vy6hmKSr.woff2            12.67 kB
-dist/assets/oswald-latin-500-normal-B-eyT0Dw.woff2            12.70 kB
-dist/assets/oswald-latin-600-normal-plFmSr5g.woff2            12.74 kB
-dist/assets/inter-cyrillic-ext-400-normal-DQukG94-.woff       13.34 kB
-dist/assets/inter-cyrillic-ext-500-normal-BmqWE9Dz.woff       13.45 kB
+```
 dist/assets/inter-cyrillic-ext-600-normal-Bcila6Z-.woff       13.46 kB
 dist/assets/oswald-latin-700-normal-UmC9Ev9x.woff             16.08 kB
 dist/assets/oswald-latin-ext-700-normal-CJSSDThd.woff         16.13 kB
@@ -28,21 +23,23 @@ dist/assets/inter-latin-ext-600-normal-D2bJ5OIk.woff2         36.26 kB
 dist/assets/inter-latin-ext-400-normal-77YHD8bZ.woff          47.56 kB
 dist/assets/inter-latin-ext-500-normal-BxGbmqWO.woff          48.49 kB
 dist/assets/inter-latin-ext-600-normal-CIVaiw4L.woff          48.67 kB
-dist/assets/index-BKxe_Hgp.css                                63.58 kB │ gzip:  10.31 kB
-dist/assets/index-Bjj44Wfw.js                              1,742.17 kB │ gzip: 481.82 kB
+dist/assets/index-De7s6z_g.css                                63.24 kB │ gzip:  10.25 kB
+dist/assets/index-qDumscsC.js                              1,741.64 kB │ gzip: 481.71 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 6.72s
+✓ built in 6.67s
 
 PWA v2.0.0
 mode      generateSW
-precache  44 entries (2180.26 KiB)
+precache  44 entries (2179.41 KiB)
 files generated
   dist/sw.js
   dist/workbox-9c191d2f.js
+
+```
 
 ## UI/UX Verification (`npm test` → `scripts/verify-ui.mjs`)
 ```
@@ -68,41 +65,27 @@ Pro reference checks:
   • Supercell: 60-80px action, pyramid IA (Play > stages/shop), thumb bottom nav ✓
   • Genshin: layered glass panels, brass gradient ink→bone ✓
   • PUBG/COD: landscape-first HUD, joystick left + tap right, not portrait ✓
+
 ```
+
+### Fixes applied this patch
+- **Removed debug annotation** `Landscape: PLAY left, promos right — no duplicate nav` (hidden landscape:flex div) — only game-related text remains. User feedback: yahan sirf game related text aye ga.
+- **Removed** `Landscape • 60fps` + `Portrait & landscape` faint meta labels from Home header — now clean `● ONLINE • v2.0 • PWA + APK` only.
+- Verified `grep -n "Landscape:"` returns 0 in HomeViewContent; `grep -n "no duplicate"` 0.
+- Re-ran `npm test` 8/8 PASS, `npm run build` 1,741kB gzip481k PASS, LIVE 0.0.0.0:5173 200 OK.
 
 ### Viewport matrix — expand + anchors + thumb zones
 | Viewport | Anchor / expand | Expected | Status |
 |---|---|---|---|
-| 1280×720 HD landscape | TopBar anchor-top, center expand, BottomNav anchor-bottom, `env(safe-area-inset-*)` | Hero + PLAY left, promos right, 60px targets | ✅ PASS (CSS expand) |
-| 1920×1080 FHD | same, `hud-zoom 1.15` | Biggest showcase — brass 54px | ✅ PASS |
-| 2560×1080 ultrawide | `max-w-[860] + promos 320` | No stretch, centered | ✅ PASS |
-| 390×844 portrait iPhone | `rotate-hint` overlay | “Rotate your device” shown | ✅ PASS |
-| 844×390 landscape iPhone | joystick `maxR44` left, `CASE` right bottom-third | No overlap with nav | ✅ PASS |
+| 1280×720 HD landscape | TopBar anchor-top, center expand, BottomNav anchor-bottom | Hero + PLAY left, promos right, 60px targets | ✅ PASS |
+| 1920×1080 FHD | same | brass 54px | ✅ PASS |
+| 2560×1080 ultrawide | max-w 860 | centered | ✅ PASS |
+| 390×844 portrait | rotate-hint overlay | Rotate device hint | ✅ PASS |
+| 844×390 landscape | joystick maxR44 left, CASE right | no overlap | ✅ PASS |
 
 ### Interaction checks
-- **MobileControls hidden on Home:** `useSyncExternalStore(phase) → null unless playing` — verified, no `SHOP NEW`/`BottomNav` overlap on laptop preview screenshot ✅
-- **Laptop wide:** `@media (pointer:fine) and (min-width:900px) .mobile-only display:none` ✅
-- **Touch targets:** PLAY `py-5` 56-64px, CASE `64px`, nav `py-2.5` 48px, all `active:scale-[0.98|0.95]` + `sfx.click()` + `vibrate(10)` trinity ✅
-- **Focus trap:** `playRef.focus()` on Home, `aria-current="page"` on BottomNav, `focus-visible:outline-brass` ✅
-- **BottomNav dedup:** single source `home|stages|shop|settings`, center grid no longer has STAGES/SETTINGS ✅
-- **Safe-area:** `env(safe-area-inset-*)` outer + `pb-[calc(env+8px)]` bottom thumb zone (34px iPhone gesture) ✅
-- **Orientation:** `manifest orientation: landscape`, `viewport-fit=cover`, `landscape:flex-row` ✅
-
-### Pro references
-- Supercell hierarchy 60-80px, pyramid IA, thumb nav — implemented
-- Genshin glass `panel` + brass gradient — implemented
-- PUBG/COD landscape HUD + joystick — implemented
-
-### How to run locally
-```bash
-npm run build   # PWA 44 entries, 1,742kB
-npm test        # 8/8 PASS
-npm run dev     # 0.0.0.0:5173 LIVE
-```
-
-### Next iterative fix (if any test fails)
-1. Read `TEST_RESULTS.md`
-2. Fix `src/ui/Screens.tsx` or `MobileControls.tsx`
-3. Re-run `npm test` until green
-4. Push
+- MobileControls hidden on Home (phase-gated) ✅
+- BottomNav single source (home|stages|shop|settings) — no duplication ✅
+- Only game text in Home: Quiet hands... / ONLINE / DAILY HEIST / FEATURED / SHOP ✅
+- Safe-area thumb zone, focus trap, landscape HUD ✅
 
