@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Award, DoorClosed, Eye, Footprints, Ghost, Gem, Hand, Home, Lock, MousePointerClick, Play, RotateCcw, Timer,
-  Tv, Volume2, VolumeX, X, Zap,
+  Award, Bell, BookOpen, ChevronRight, Coins, Crown, DoorClosed, Eye, Footprints, Gem, Ghost, Hand, Home, Lock, Map, MousePointerClick, Play, RotateCcw, Settings, ShoppingBag, Sparkles, Star, Timer,
+  Trophy, Tv, Volume2, VolumeX, X, Zap,
 } from "lucide-react";
 import { commands, type Badge, type HudState } from "../game/store";
 import { LogoMark, Wordmark } from "./Logo";
@@ -12,34 +12,35 @@ export function Loading({ s }: { s: HudState }) {
   const gone = s.phase !== "loading";
   return (
     <div className={`fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#07090d] transition-opacity duration-700 ${gone ? "pointer-events-none opacity-0" : "opacity-100"}`}>
-      <LogoMark size={56} />
+      <LogoMark size={64} />
       <Wordmark className="text-2xl" />
-      <div className="relative h-[3px] w-48 overflow-hidden rounded-full bg-bone/10">
+      <div className="relative h-[4px] w-56 overflow-hidden rounded-full bg-bone/10">
         <div className="absolute inset-y-0 w-1/3 rounded-full bg-brass" style={{ animation: "shimmer 1.2s linear infinite" }} />
       </div>
       <div className="text-[11px] tracking-[0.24em] text-bone/50">PREPARING THE MAPLE BUNGALOW…</div>
+      <div className="absolute bottom-6 text-[10px] tracking-[0.2em] text-bone/25">HUSH HAUL MOBILE • v2.0</div>
     </div>
   );
 }
 
 const HOW: { icon: React.ReactNode; title: string; body: string }[] = [
-  { icon: <MousePointerClick className="h-5 w-5" />, title: "Tap to move", body: "Tap or click a destination to plot a path. Tap the thief or the marker again to stop (Space also stops)." },
-  { icon: <Footprints className="h-5 w-5" />, title: "Sneak & Dash", body: "Sneak is quiet and hard to spot. Dash is fast but loud and easy to see. Heavy loot makes both louder. (Shift toggles)" },
-  { icon: <Hand className="h-5 w-5" />, title: "Interact", body: "Tap glowing objects — doors, loot, the lock, hiding spots, TV, radio. The thief walks over and does it for you." },
-  { icon: <DoorClosed className="h-5 w-5" />, title: "Doors", body: "Opening a door creaks, and an open door gets noticed. Closing it quietly takes extra time — do it while he’s far away." },
-  { icon: <Tv className="h-5 w-5" />, title: "TV & radio", body: "The TV drowns out noise near it — boost it for a wider shield. The radio is a lure: Mr. Harlan will go switch it off." },
-  { icon: <Eye className="h-5 w-5" />, title: "Hide & CASE", body: "Hide in the closet or wardrobe, then hold CASE (C) for 0.25× slow motion and a 6-second forecast of his route. He searches any spot he saw you enter." },
+  { icon: <MousePointerClick className="h-5 w-5" />, title: "Tap to move", body: "Tap destination to plot path. Drag left stick on mobile. Tap thief/marker to stop." },
+  { icon: <Footprints className="h-5 w-5" />, title: "Sneak & Dash", body: "Sneak is quiet, Dash is fast but loud. Heavy loot makes it louder. On-screen buttons toggle." },
+  { icon: <Hand className="h-5 w-5" />, title: "Interact", body: "Tap glowing objects — doors, loot, lock, hides, TV, radio. Thief walks over automatically." },
+  { icon: <DoorClosed className="h-5 w-5" />, title: "Doors", body: "Doors creak when opened. Open doors get noticed. Close quietly while he's far." },
+  { icon: <Tv className="h-5 w-5" />, title: "TV & radio", body: "TV masks noise nearby — boost it! Radio lures Mr. Harlan away." },
+  { icon: <Eye className="h-5 w-5" />, title: "Hide & CASE", body: "Hide in closet/wardrobe, hold CASE for 0.25× slow-mo + 6-sec forecast." },
 ];
 
 export function HowTo({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 anim-fade-in" onPointerDown={onClose}>
-      <div className="panel anim-pop max-h-full w-full max-w-[760px] overflow-y-auto rounded-3xl p-5" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="panel anim-pop max-h-[90vh] w-full max-w-[760px] overflow-y-auto rounded-3xl p-5" onPointerDown={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
           <div className="font-display text-xl font-semibold uppercase tracking-[0.18em] text-brass-lt">How to play</div>
           <button onPointerDown={(e) => { e.stopPropagation(); onClose(); }} className="btn-ghost pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full" aria-label="Close"><X className="h-4 w-4" /></button>
         </div>
-        <p className="mb-3 text-[13px] text-bone/70">Take the <span className="text-brass-lt">Heirloom Brass Clock</span> from the study and leave through the garden gate without being caught.</p>
+        <p className="mb-3 text-[13px] text-bone/70">Steal the <span className="text-brass-lt">Heirloom Brass Clock</span> and escape via garden gate.</p>
         <div className="grid gap-2.5 sm:grid-cols-2">
           {HOW.map((h) => (
             <div key={h.title} className="flex gap-3 rounded-2xl border border-bone/10 bg-black/25 p-3">
@@ -57,46 +58,244 @@ export function HowTo({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function Title({ s }: { s: HudState }) {
-  const [how, setHow] = useState(false);
-  if (s.phase !== "title") return null;
+// ── NEW MOBILE HOME — game-ui-ux: anchors, safe-area, screen stack, focus ──
+type HomeView = "home" | "stages" | "settings";
+
+const STAGES = [
+  { id: 1, title: "Maple Bungalow", sub: "M01 • Suburbs • Night", diff: "TEACH", loot: "$1,500", stars: 3, earned: 0, unlocked: true, icon: <Home className="h-6 w-6" />, color: "from-emerald-500/20 to-emerald-900/30" },
+  { id: 2, title: "Lakeside Villa", sub: "M02 • Lake • Rain", diff: "TRICKY", loot: "$2,400", stars: 3, earned: 0, unlocked: false, icon: <Map className="h-6 w-6" />, color: "from-sky-500/15 to-slate-800/30" },
+  { id: 3, title: "Highrise Penthouse", sub: "M03 • City • Dawn", diff: "HARD", loot: "$4,200", stars: 3, earned: 0, unlocked: false, icon: <Crown className="h-6 w-6" />, color: "from-amber-500/15 to-orange-900/20" },
+];
+
+function TopBar({ coins, gems }: { coins: number; gems: number }) {
   return (
-    <>
-      <div className="fixed inset-0 z-20 anim-fade-in" style={{ background: "linear-gradient(90deg, rgba(5,6,9,0.92) 0%, rgba(5,6,9,0.62) 36%, rgba(5,6,9,0) 66%), radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, rgba(0,0,0,0.55) 100%)" }} />
-      <div className="fixed inset-0 z-30 flex items-center" style={{ padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}>
-        <div className="flex max-h-full w-full max-w-[560px] flex-col justify-center gap-[clamp(8px,2.2vh,22px)] px-[clamp(20px,5vw,64px)] py-3 anim-fade-up">
-          <div className="flex items-center gap-3">
-            <LogoMark size={40} />
-            <span className="font-display text-[11px] font-medium uppercase tracking-[0.42em] text-brass">Stealth · Heist</span>
-          </div>
-          <h1 className="font-display font-bold uppercase leading-[0.92] tracking-[0.14em] text-[clamp(34px,11vh,84px)]">
-            <span className="text-bone">Hush</span><br /><span className="brass-text">Haul</span>
-          </h1>
-          <p className="hidden max-w-sm text-[14px] leading-snug text-bone/70 [@media(min-height:420px)]:block">Quiet hands. Cold nights. One clean exit.</p>
-          <div className="panel max-w-[380px] rounded-2xl p-3.5 [@media(max-height:480px)]:max-w-[330px] [@media(max-height:480px)]:p-2.5">
-            <div className="flex items-center justify-between">
-              <span className="font-display text-[11px] font-medium tracking-[0.28em] text-brass">MISSION 01</span>
-              <span className="rounded-full border border-brass/40 px-2 py-0.5 text-[9.5px] font-medium tracking-[0.18em] text-bone/60">NIGHT · SUBURBS</span>
-            </div>
-            <div className="mt-0.5 font-display text-[22px] font-semibold uppercase tracking-[0.06em] [@media(max-height:480px)]:text-[17px]">The Maple Bungalow</div>
-            <div className="mt-1.5 flex items-start gap-2 text-[12px] text-bone/70 [@media(max-height:480px)]:text-[11px]">
-              <Gem className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brass" />
-              <span>Steal the <span className="text-brass-lt">Heirloom Brass Clock</span> (~$1,500) from the study. One resident is home.</span>
-            </div>
-            <div className="mt-1 flex items-start gap-2 text-[12px] text-bone/70 [@media(max-height:480px)]:hidden">
-              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brass" />
-              <span>The study door is locked. Watch his route. Leave the way you came.</span>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <button onPointerDown={() => commands.start()} className="btn-brass pointer-events-auto flex items-center gap-2 rounded-xl px-6 py-3 font-display text-[16px] font-semibold tracking-[0.22em] [@media(max-height:480px)]:py-2.5">
-              <Play className="h-4 w-4" fill="currentColor" /> START MISSION
-            </button>
-            <button onPointerDown={() => setHow(true)} className="btn-ghost pointer-events-auto rounded-xl px-5 py-3 font-display text-[14px] font-medium tracking-[0.2em] [@media(max-height:480px)]:py-2.5">HOW TO PLAY</button>
+    <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 rounded-full border border-bone/10 bg-black/40 px-2.5 py-1.5 backdrop-blur">
+        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-amber-300 to-amber-600 text-[#1a1205]"><Coins className="h-3.5 w-3.5" /></div>
+        <span className="font-display text-[13px] font-semibold tabular-nums text-bone">{coins.toLocaleString()}</span>
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-bone/10 text-bone/60 text-[12px]">+</span>
+      </div>
+      <div className="flex items-center gap-1.5 rounded-full border border-bone/10 bg-black/40 px-2.5 py-1.5 backdrop-blur">
+        <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-sky-300 to-violet-600 text-white"><Gem className="h-3.5 w-3.5" /></div>
+        <span className="font-display text-[13px] font-semibold tabular-nums text-bone">{gems}</span>
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-bone/10 text-bone/60 text-[12px]">+</span>
+      </div>
+      <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-brass/20 bg-brass/10 px-3 py-1.5">
+        <Trophy className="h-3.5 w-3.5 text-brass" /><span className="font-display text-[11px] tracking-[0.14em] text-brass-lt">LVL 4</span>
+      </div>
+    </div>
+  );
+}
+
+function HomeViewContent({ onStages, onSettings, onHow, onPlay }: { onStages: () => void; onSettings: () => void; onHow: () => void; onPlay: () => void }) {
+  const playRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { playRef.current?.focus(); }, []);
+  return (
+    <div className="flex w-full max-w-[520px] flex-col gap-3 anim-fade-up">
+      {/* hero */}
+      <div className="panel rounded-[28px] p-5 sm:p-6">
+        <div className="flex items-center gap-3">
+          <LogoMark size={44} />
+          <div>
+            <div className="font-display text-[11px] tracking-[0.42em] text-brass">STEALTH • HEIST • MOBILE</div>
+            <h1 className="font-display text-[42px] font-bold leading-none tracking-[0.08em] sm:text-[54px]"><span className="text-bone">HUSH</span> <span className="brass-text">HAUL</span></h1>
           </div>
         </div>
-        <div className="absolute bottom-3 right-4 hidden text-[10px] tracking-[0.3em] text-bone/35 sm:block">PLAYABLE PREVIEW · M01</div>
+        <p className="mt-2 text-[13px] leading-snug text-bone/65">Quiet hands. Cold nights. One clean exit — now rebuilt for phones.</p>
+        <div className="mt-4 flex items-center gap-2 text-[11px]">
+          <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 font-medium tracking-[0.12em] text-emerald-300 border border-emerald-500/20">● ONLINE</span>
+          <span className="text-bone/40">•</span><span className="text-bone/55">v2.0 • PWA + APK</span>
+          <span className="ml-auto hidden sm:inline text-bone/30">Portrait & landscape</span>
+        </div>
       </div>
+
+      {/* big play */}
+      <button ref={playRef} onPointerDown={onPlay} className="btn-brass pointer-events-auto relative flex w-full items-center justify-center gap-3 rounded-[20px] py-5 font-display text-[18px] font-bold tracking-[0.18em] shadow-[0_12px_30px_rgba(0,0,0,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass-lt">
+        <span className="absolute inset-0 rounded-[20px] bg-white/0 hover:bg-white/5 transition" />
+        <Play className="h-6 w-6" fill="currentColor" /> PLAY
+        <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-bone text-[10px] font-bold text-[#1a1205] border border-brass/30">▶</span>
+      </button>
+      <div className=" -mt-1 text-center text-[11px] tracking-[0.14em] text-bone/45">M01 MAPLE BUNGALOW • TAP TO INFILTRATE</div>
+
+      {/* quick grid */}
+      <div className="grid grid-cols-3 gap-2">
+        <button onPointerDown={onStages} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brass/15 text-brass border border-brass/20"><Map className="h-5 w-5" /></div>
+          <span className="font-display text-[11px] tracking-[0.16em] text-bone">STAGES</span><span className="text-[10px] text-bone/45">3 maps</span>
+        </button>
+        <button onPointerDown={onHow} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-300 border border-sky-500/15"><BookOpen className="h-5 w-5" /></div>
+          <span className="font-display text-[11px] tracking-[0.16em] text-bone">HOW TO</span><span className="text-[10px] text-bone/45">60s guide</span>
+        </button>
+        <button onPointerDown={onSettings} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-bone/5 text-bone/70 border border-bone/10"><Settings className="h-5 w-5" /></div>
+          <span className="font-display text-[11px] tracking-[0.16em] text-bone">SETTINGS</span><span className="text-[10px] text-bone/45">Audio & more</span>
+        </button>
+      </div>
+
+      {/* daily / shop teaser */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="panel flex items-center gap-3 rounded-2xl p-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white"><Crown className="h-5 w-5" /></div>
+          <div><div className="font-display text-[12px] font-semibold tracking-[0.12em]">DAILY HEIST</div><div className="text-[11px] text-bone/55">+200 coins today</div></div>
+          <ChevronRight className="ml-auto h-4 w-4 text-bone/30" />
+        </div>
+        <div className="panel flex items-center gap-3 rounded-2xl p-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white"><ShoppingBag className="h-5 w-5" /></div>
+          <div><div className="font-display text-[12px] font-semibold tracking-[0.12em]">SHOP</div><div className="text-[11px] text-bone/55">Skins & tools</div></div>
+          <span className="ml-auto rounded-full bg-alarm px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] text-white">NEW</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StagesView({ onBack, onPlay }: { onBack: () => void; onPlay: (id:number)=>void }) {
+  return (
+    <div className="panel-solid w-full max-w-[640px] rounded-[24px] p-4 anim-pop">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2"><Map className="h-5 w-5 text-brass" /><h2 className="font-display text-[18px] font-semibold tracking-[0.16em]">STAGES</h2><span className="rounded-full bg-bone/10 px-2 py-0.5 text-[10px] tracking-[0.14em] text-bone/60">3 MAPS</span></div>
+        <button onPointerDown={onBack} className="btn-ghost pointer-events-auto rounded-full px-4 py-2 font-display text-[12px] tracking-[0.14em]">BACK</button>
+      </div>
+      <div className="mt-3 grid gap-3">
+        {STAGES.map((st) => (
+          <div key={st.id} className={`relative overflow-hidden rounded-2xl border p-4 flex gap-4 ${st.unlocked ? "bg-black/20 border-brass/20" : "bg-black/30 border-bone/10 opacity-60"}`}>
+            <div className={`absolute inset-0 bg-gradient-to-br ${st.color} pointer-events-none`} />
+            <div className={`relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border ${st.unlocked ? "bg-black/30 border-brass/20 text-brass-lt" : "bg-black/40 border-bone/10 text-bone/40"}`}>{st.icon}</div>
+            <div className="relative min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="font-display text-[13px] font-semibold tracking-[0.12em]">{st.title}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold tracking-[0.14em] border ${st.unlocked ? "border-emerald-500/30 text-emerald-300 bg-emerald-500/10" : "border-bone/10 text-bone/40"}`}>{st.diff}</span>
+                {st.id===1 && <span className="ml-auto text-[11px] text-bone/50">★ {st.stars}/3</span>}
+              </div>
+              <div className="text-[11px] text-bone/55">{st.sub} • Loot {st.loot}</div>
+              <div className="mt-1 flex gap-1">
+                {[1,2,3].map(i=> <Star key={i} className={`h-3.5 w-3.5 ${i<=st.earned ? "fill-amber-400 text-amber-400" : "text-bone/15"}`} />)}
+                <span className="ml-2 text-[10px] text-bone/40">{st.unlocked ? `${st.earned}/3 stars` : "Locked"}</span>
+              </div>
+            </div>
+            <div className="relative flex flex-col items-end justify-center gap-1">
+              {st.unlocked ? (
+                <button onPointerDown={()=>onPlay(st.id)} className="btn-brass pointer-events-auto rounded-xl px-5 py-2.5 font-display text-[12px] font-bold tracking-[0.14em] flex items-center gap-1.5"><Play className="h-3.5 w-3.5" fill="currentColor" /> PLAY</button>
+              ) : (
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-bone/5 border border-bone/10 text-bone/30"><Lock className="h-4 w-4" /></div>
+              )}
+              {!st.unlocked && <span className="text-[10px] tracking-[0.12em] text-bone/30">COMING SOON</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 rounded-xl bg-bone/5 p-3 text-center text-[11px] text-bone/50">Earn <Star className="inline h-3 w-3 fill-amber-400 text-amber-400" /> stars in M01 to unlock M02 • M03 needs 6 stars</div>
+    </div>
+  );
+}
+
+function SettingsView({ s, onBack }: { s: HudState; onBack: () => void }) {
+  const [haptics, setHaptics] = useState(true);
+  const [graphics, setGraphics] = useState<"low"|"med"|"high">("high");
+  return (
+    <div className="panel-solid w-full max-w-[520px] rounded-[24px] p-4 anim-pop">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2"><Settings className="h-5 w-5 text-brass" /><h2 className="font-display text-[18px] font-semibold tracking-[0.16em]">SETTINGS</h2></div>
+        <button onPointerDown={onBack} className="btn-ghost pointer-events-auto rounded-full px-4 py-2 font-display text-[12px] tracking-[0.14em]">BACK</button>
+      </div>
+
+      <div className="mt-4 space-y-3">
+        <div className="rounded-2xl border border-bone/10 bg-black/20 p-3">
+          <div className="font-display text-[11px] tracking-[0.16em] text-bone/50 mb-2">AUDIO</div>
+          <div className="flex items-center justify-between py-2">
+            <span className="flex items-center gap-2 text-[13px]"><Volume2 className="h-4 w-4 text-bone/60" /> Sound FX</span>
+            <button onPointerDown={()=>commands.toggleSound()} className={`pointer-events-auto relative flex h-7 w-12 items-center rounded-full border p-1 transition ${s.soundOn ? "bg-brass border-brass" : "bg-bone/10 border-bone/15"}`}>
+              <span className={`h-5 w-5 rounded-full bg-white shadow transition ${s.soundOn ? "translate-x-5" : "translate-x-0"}`} />
+            </button>
+          </div>
+          <div className="flex items-center justify-between py-2">
+            <span className="flex items-center gap-2 text-[13px]"><Bell className="h-4 w-4 text-bone/60" /> Music</span>
+            <button onPointerDown={()=>{}} className="pointer-events-auto relative flex h-7 w-12 items-center rounded-full bg-brass border-brass p-1"><span className="h-5 w-5 rounded-full bg-white shadow translate-x-5" /></button>
+          </div>
+          <div className="flex items-center justify-between py-2">
+            <span className="flex items-center gap-2 text-[13px]"><Sparkles className="h-4 w-4 text-bone/60" /> Haptics</span>
+            <button onPointerDown={()=>setHaptics(!haptics)} className={`pointer-events-auto relative flex h-7 w-12 items-center rounded-full border p-1 transition ${haptics ? "bg-brass border-brass" : "bg-bone/10 border-bone/15"}`}>
+              <span className={`h-5 w-5 rounded-full bg-white shadow transition ${haptics ? "translate-x-5" : "translate-x-0"}`} />
+            </button>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-bone/10 bg-black/20 p-3">
+          <div className="font-display text-[11px] tracking-[0.16em] text-bone/50 mb-2">DISPLAY</div>
+          <div className="flex items-center justify-between">
+            <span className="text-[13px]">Graphics</span>
+            <div className="flex gap-1 rounded-full bg-black/30 p-1 border border-bone/10">
+              {(["low","med","high"] as const).map(k=>(
+                <button key={k} onPointerDown={()=>setGraphics(k)} className={`pointer-events-auto rounded-full px-3 py-1 text-[11px] font-medium tracking-[0.12em] ${graphics===k ? "bg-brass text-[#1a1205]" : "text-bone/60"}`}>{k.toUpperCase()}</button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-2 text-[11px] text-bone/40">High keeps 60fps with shadows & glow. Low saves battery.</div>
+        </div>
+
+        <div className="rounded-2xl border border-bone/10 bg-black/20 p-3 flex items-center justify-between">
+          <div><div className="font-display text-[12px] tracking-[0.12em]">CONTROLS</div><div className="text-[11px] text-bone/50">Left stick + CASE • Right tap to move</div></div>
+          <span className="rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 text-[10px] tracking-[0.12em] text-emerald-300">MOBILE</span>
+        </div>
+
+        <div className="flex gap-2">
+          <button onPointerDown={onBack} className="btn-brass pointer-events-auto flex-1 rounded-xl py-3 font-display text-[13px] font-semibold tracking-[0.14em]">SAVE</button>
+          <button onPointerDown={()=>{ if(confirm("Reset progress?")) location.reload(); }} className="btn-ghost pointer-events-auto rounded-xl px-4 py-3 font-display text-[12px] tracking-[0.12em]">RESET</button>
+        </div>
+        <div className="text-center text-[10px] tracking-[0.16em] text-bone/25">HUSH HAUL MOBILE • v2.0 • Build 78d52c5</div>
+      </div>
+    </div>
+  );
+}
+
+export function Title({ s }: { s: HudState }) {
+  const [how, setHow] = useState(false);
+  const [view, setView] = useState<HomeView>("home");
+  if (s.phase !== "title") return null;
+
+  const onPlay = (id?: number) => {
+    if (id && id !== 1) {
+      // M02/M03 locked toast
+      // reuse toast via store? simple alert via HowTo-like
+      setView("stages");
+      return;
+    }
+    commands.start();
+  };
+
+  return (
+    <>
+      {/* backdrop */}
+      <div className="fixed inset-0 z-20 anim-fade-in" style={{ background: "radial-gradient(ellipse at 30% 20%, rgba(200,161,90,0.12) 0%, transparent 50%), linear-gradient(180deg, rgba(7,9,13,0.96) 0%, rgba(7,9,13,0.55) 40%, rgba(7,9,13,0.92) 100%), radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%)" }} />
+
+      {/* safe-area + anchors: top bar + centered stack */}
+      <div className="fixed inset-0 z-30 flex flex-col" style={{ padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}>
+        {/* top bar anchored */}
+        <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-6">
+          <div className="flex items-center gap-2">
+            <LogoMark size={28} />
+            <span className="hidden sm:inline font-display text-[10px] tracking-[0.32em] text-brass">HUSH HAUL MOBILE</span>
+          </div>
+          <TopBar coins={1240} gems={42} />
+          <button onPointerDown={() => setView("settings")} className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-bone/10 bg-black/30 text-bone/70 backdrop-blur" aria-label="Settings"><Settings className="h-4 w-4" /></button>
+        </div>
+
+        {/* center stack — anchor center, containers handle portrait vs landscape */}
+        <div className="flex flex-1 items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          {view === "home" && <HomeViewContent onStages={()=>setView("stages")} onSettings={()=>setView("settings")} onHow={()=>setHow(true)} onPlay={()=>onPlay(1)} />}
+          {view === "stages" && <StagesView onBack={()=>setView("home")} onPlay={onPlay} />}
+          {view === "settings" && <SettingsView s={s} onBack={()=>setView("home")} />}
+        </div>
+
+        {/* bottom safe inset */}
+        <div className="flex items-center justify-between px-3 py-2 text-[10px] tracking-[0.18em] text-bone/25 sm:px-6">
+          <span className="hidden sm:inline">TAP PLAY • DRAG STICK TO MOVE • HOLD CASE TO FORECAST</span>
+          <span className="sm:hidden">DRAG STICK • HOLD CASE • TAP TO MOVE</span>
+          <span className="rounded-full border border-bone/10 bg-black/20 px-2 py-1 text-[10px]">PWA + APK • v2</span>
+        </div>
+      </div>
+
       {how && <HowTo onClose={() => setHow(false)} />}
     </>
   );
@@ -200,10 +399,10 @@ export function Complete({ s }: { s: HudState }) {
               </div>
             ))}
           </div>
-          <div className="mt-1.5 text-[10.5px] leading-snug text-bone/50">Target recovered: Heirloom Brass Clock (${r.targetValue.toLocaleString("en-US")}){r.bonus > 0 ? ` · badge bonus +$${r.bonus}` : ""}</div>
+          <div className="mt-1.5 text-[10.5px] leading-snug text-bone/50">Target: Heirloom Brass Clock (${r.targetValue.toLocaleString("en-US")}){r.bonus > 0 ? ` · bonus +$${r.bonus}` : ""}</div>
           <div className="mt-auto grid grid-cols-2 gap-2 pt-3">
             <button onPointerDown={() => commands.restart()} className="btn-brass pointer-events-auto flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-[12.5px] font-semibold tracking-[0.14em]"><RotateCcw className="h-4 w-4" /> REPLAY</button>
-            <button onPointerDown={() => commands.quit()} className="btn-ghost pointer-events-auto flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-[12.5px] tracking-[0.14em]"><Home className="h-4 w-4" /> MAIN MENU</button>
+            <button onPointerDown={() => commands.quit()} className="btn-ghost pointer-events-auto flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-[12.5px] tracking-[0.14em]"><Home className="h-4 w-4" /> HOME</button>
           </div>
         </div>
         <div>
