@@ -16,7 +16,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
 
       - uses: actions/setup-java@v4
@@ -41,7 +41,7 @@ jobs:
           which sdkmanager 2>&1 | head -5 || true
           ls ${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/ 2>&1 | head -10 || true
           yes | sdkmanager --licenses 2>&1 | head -5 || true
-          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" 2>&1 | tail -5 || true
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -5 || true
           echo "ENSURE DONE"
 
       - name: Install deps
