@@ -28,13 +28,21 @@ jobs:
         uses: android-actions/setup-android@v3
         continue-on-error: true
 
-      - name: Accept Android licenses
+      - name: Ensure SDK & local.properties
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
+          echo "=== ANDROID HOME ==="
           echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -la $ANDROID_HOME || true
-        continue-on-error: true
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          ls -la $ANDROID_HOME 2>&1 | head -20 || true
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+          if [ -n "$ANDROID_SDK_ROOT" ]; then echo "sdk.dir=$ANDROID_SDK_ROOT" >> android/local.properties; fi
+          cat android/local.properties
+          echo "=== sdkmanager ==="
+          which sdkmanager || echo "sdkmanager not in PATH, trying $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ls $ANDROID_HOME/cmdline-tools/latest/bin/ 2>&1 | head -10 || true
+          yes | sdkmanager --licenses 2>&1 | head -20 || true
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" 2>&1 | tail -20 || true
+          sdkmanager --list 2>&1 | head -20 || true
 
       - name: Install deps
         run: npm ci
@@ -42,52 +50,54 @@ jobs:
       - name: Build web
         run: |
           npm run build
-          echo "=== DIST ==="
-          ls -lh dist/ || true
-          ls -lh dist/assets/ | head -20 || true
+          ls -lh dist/ | head -20
+          echo "=== manifest ==="
+          cat public/manifest.json
 
       - name: Sync Capacitor
-        continue-on-error: true
         run: |
-          echo "=== CAP VERSION ==="
+          echo "=== CAP ==="
           npx cap --version || true
-          echo "=== ANDROID FOLDER ==="
-          ls -la android/ || true
-          cat capacitor.config.json || true
-          echo "=== CAP COPY ==="
-          npx cap copy android || echo "copy failed but continue"
+          cat capacitor.config.json
+          npx cap copy android
+          npx cap sync android
+          echo "=== assets ==="
           ls -R android/app/src/main/assets 2>&1 | head -40 || true
-          echo "=== CAP SYNC ==="
-          npx cap sync android || echo "sync failed but continue"
+          echo "=== local.properties after sync ==="
+          cat android/local.properties || true
 
       - name: Build Debug APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace || ./gradlew assembleDebug
-          echo "=== APK OUTPUT ==="
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee ../gradle.log
+          echo "=== APK ==="
           ls -lh app/build/outputs/apk/debug/ || true
           find app/build -name "*.apk" -ls || true
 
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: hush-haul-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            gradle.log
           if-no-files-found: warn
           retention-days: 30
 
       - name: Upload PWA dist
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: hush-haul-pwa-dist
           path: dist
           retention-days: 30
 
-      - name: Debug info on failure
-        if: always()
-        run: |
-          echo "=== WORKFLOW DEBUG ==="
-          pwd; ls -la; cat package.json | grep build || true
-          echo "=== ANDROID GRADLE LOG ==="
-          cat android/app/build/outputs/logs/*.log 2>&1 | head -100 || true
+      - name: Upload Gradle log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-log
+          path: gradle.log
+          retention-days: 7
