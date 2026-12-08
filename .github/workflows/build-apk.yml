@@ -54,23 +54,20 @@ jobs:
         run: |
           set -x
           ls -la android/ 2>&1 | head -40 || true
-          # if gradlew missing, platform not added
           if [ ! -f android/gradlew ]; then
-            echo "gradlew missing — running npx cap add android"
-            # remove empty android dir's local.properties that would block add? keep it
-            # cap add will recreate structure, so backup local.properties
-            cp android/local.properties /tmp/lp 2>&1 || true
-            npx cap add android 2>&1 | head -150 || true
-            # restore local.properties
-            cp /tmp/lp android/local.properties 2>&1 || true
-            cat android/local.properties 2>&1 | head -5 || true
-            ls -la android/ 2>&1 | head -40 || true
-            ls -la android/app/ 2>&1 | head -20 || true
+            echo "gradlew missing — recreating android platform"
+            rm -rf android
+            npx cap add android 2>&1 | head -200 || true
+            # cap add may have overwritten, ensure local.properties
+            mkdir -p android
+            echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
+            cat android/local.properties
+            ls -la android/ 2>&1 | head -50 || true
+            ls -lh android/gradlew 2>&1 | head -5 || true
           else
             echo "gradlew exists"
             ls -lh android/gradlew || true
           fi
-          # ensure variables.gradle has 36
           echo "ensuring variables.gradle compileSdk 36"
           cat > android/variables.gradle <<'EOF'
           ext {
@@ -91,12 +88,11 @@ jobs:
           }
           EOF
           cat android/variables.gradle
-          # ensure local.properties still there
           if [ ! -f android/local.properties ]; then
             echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
           fi
           cat android/local.properties
-          ls -la android/ 2>&1 | head -40 || true
+          ls -la android/ 2>&1 | head -50 || true
 
       - name: Sync Capacitor
         run: |
@@ -112,10 +108,10 @@ jobs:
           cat sync.log
           cat android/local.properties 2>&1 | tee -a sync.log || true
           cat android/variables.gradle 2>&1 | tee -a sync.log || true
-          cat android/capacitor.settings.gradle 2>&1 | head -20 | tee -a sync.log || true
+          ls -lh android/gradlew 2>&1 | tee -a sync.log || true
           echo '### sync' >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          tail -n 250 sync.log >> $GITHUB_STEP_SUMMARY || true
+          tail -n 300 sync.log >> $GITHUB_STEP_SUMMARY || true
           echo '```' >> $GITHUB_STEP_SUMMARY
           if [ "$COPY_EXIT" != "0" ]; then exit $COPY_EXIT; fi
           exit $SYNC_EXIT
@@ -137,9 +133,6 @@ jobs:
           find android/app/build -name "*.apk" -ls 2>&1 | tee -a gradle.log || true
           grep -i "error\|failed\|exception\|could not" gradle.log | head -100 | tee -a gradle.log || true
           cat gradle_exit.txt | tee -a gradle.log
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          tail -n 300 gradle.log >> $GITHUB_STEP_SUMMARY || true
-          echo '```' >> $GITHUB_STEP_SUMMARY
           ls -lh gradle.log gradle_exit.txt
           exit $EXIT
 
@@ -149,7 +142,7 @@ jobs:
           echo "=== sync ==="; cat sync_exit.txt 2>&1 || echo "no sync_exit"; tail -n 300 sync.log 2>&1 || echo "no sync log"
           echo "=== gradle ==="; cat gradle_exit.txt 2>&1 || echo "no gradle_exit"; tail -n 500 gradle.log 2>&1 || echo "no gradle log"
           ls -lh sync.log sync_exit.txt gradle.log gradle_exit.txt 2>&1 || true
-          ls -lh android/app/build/outputs/apk/debug/ 2>&1 || true
+          ls -lh android/gradlew android/app/build/outputs/apk/debug/ 2>&1 || true
 
       - name: Push logs via API (bypass blob)
         if: always()
@@ -159,6 +152,7 @@ jobs:
           set -x
           pwd
           ls -lh sync.log sync_exit.txt gradle.log gradle_exit.txt 2>&1 || true
+          ls -lh android/gradlew 2>&1 || true
           mkdir -p debug 2>&1 | head
           if [ -f sync.log ]; then
             cp sync.log debug/sync-${GITHUB_RUN_ID}.txt || true
