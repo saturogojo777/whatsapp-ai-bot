@@ -5,20 +5,35 @@ import {
 } from "lucide-react";
 import { commands, type Badge, type HudState } from "../game/store";
 import { LogoMark, Wordmark } from "./Logo";
+import { sfx } from "../game/audio";
 
 const fmtTime = (t: number) => `${Math.floor(t / 60)}:${Math.floor(t % 60).toString().padStart(2, "0")}`;
 
 export function Loading({ s }: { s: HudState }) {
   const gone = s.phase !== "loading";
+  const [studio, setStudio] = useState(true);
+  useEffect(()=>{ if(!gone){ const t=setTimeout(()=>setStudio(false),900); return()=>clearTimeout(t);} },[gone]);
   return (
     <div className={`fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#07090d] transition-opacity duration-700 ${gone ? "pointer-events-none opacity-0" : "opacity-100"}`}>
-      <LogoMark size={64} />
-      <Wordmark className="text-2xl" />
-      <div className="relative h-[4px] w-56 overflow-hidden rounded-full bg-bone/10">
-        <div className="absolute inset-y-0 w-1/3 rounded-full bg-brass" style={{ animation: "shimmer 1.2s linear infinite" }} />
-      </div>
-      <div className="text-[11px] tracking-[0.24em] text-bone/50">PREPARING THE MAPLE BUNGALOW…</div>
-      <div className="absolute bottom-6 text-[10px] tracking-[0.2em] text-bone/25">HUSH HAUL MOBILE • v2.0</div>
+      {studio ? (
+        <div className="flex flex-col items-center gap-3 anim-fade-in">
+          <div className="font-display text-[42px] font-black tracking-[0.18em] text-bone leading-none">HUSH</div>
+          <div className="font-display text-[42px] font-black tracking-[0.18em] brass-text leading-none -mt-1">HAUL</div>
+          <div className="mt-2 text-[10px] tracking-[0.36em] text-bone/40">STUDIOS</div>
+          <div className="mt-4 h-[2px] w-24 overflow-hidden rounded-full bg-bone/10"><div className="h-full w-full origin-left bg-brass" style={{ animation: "shimmer 0.9s ease-out both" }} /></div>
+        </div>
+      ) : (
+        <>
+          <LogoMark size={64} />
+          <Wordmark className="text-2xl" />
+          <div className="relative h-[4px] w-56 overflow-hidden rounded-full bg-bone/10">
+            <div className="absolute inset-y-0 w-1/3 rounded-full bg-brass" style={{ animation: "shimmer 1.2s linear infinite" }} />
+          </div>
+          <div className="text-[11px] tracking-[0.24em] text-bone/50">PREPARING THE MAPLE BUNGALOW…</div>
+          <div className="text-[10px] tracking-[0.18em] text-bone/30">Tip: TV masks noise nearby — boost it!</div>
+          <div className="absolute bottom-6 text-[10px] tracking-[0.2em] text-bone/25">HUSH HAUL MOBILE • v2.0 • PWA + APK</div>
+        </>
+      )}
     </div>
   );
 }
@@ -73,12 +88,12 @@ function TopBar({ coins, gems }: { coins: number; gems: number }) {
       <div className="flex items-center gap-1.5 rounded-full border border-bone/10 bg-black/40 px-2.5 py-1.5 backdrop-blur">
         <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-amber-300 to-amber-600 text-[#1a1205]"><Coins className="h-3.5 w-3.5" /></div>
         <span className="font-display text-[13px] font-semibold tabular-nums text-bone">{coins.toLocaleString()}</span>
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-bone/10 text-bone/60 text-[12px]">+</span>
+        <button aria-label="Buy coins" onPointerDown={()=>{ sfx.click(); if(navigator.vibrate) navigator.vibrate(10); }} className="pointer-events-auto flex h-5 w-5 items-center justify-center rounded-full bg-bone/10 text-bone/60 text-[12px] active:scale-90">+</button>
       </div>
       <div className="flex items-center gap-1.5 rounded-full border border-bone/10 bg-black/40 px-2.5 py-1.5 backdrop-blur">
         <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-sky-300 to-violet-600 text-white"><Gem className="h-3.5 w-3.5" /></div>
         <span className="font-display text-[13px] font-semibold tabular-nums text-bone">{gems}</span>
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-bone/10 text-bone/60 text-[12px]">+</span>
+        <button aria-label="Buy gems" onPointerDown={()=>{ sfx.click(); if(navigator.vibrate) navigator.vibrate(10); }} className="pointer-events-auto flex h-5 w-5 items-center justify-center rounded-full bg-bone/10 text-bone/60 text-[12px] active:scale-90">+</button>
       </div>
       <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-brass/20 bg-brass/10 px-3 py-1.5">
         <Trophy className="h-3.5 w-3.5 text-brass" /><span className="font-display text-[11px] tracking-[0.14em] text-brass-lt">LVL 4</span>
@@ -87,9 +102,41 @@ function TopBar({ coins, gems }: { coins: number; gems: number }) {
   );
 }
 
+// Bottom nav — Supercell-style 4 tabs, thumb-reach, badge, focus trap
+function BottomNav({ active, onChange }: { active: HomeView; onChange:(v:HomeView)=>void }) {
+  const tabs: { id: HomeView; label: string; icon: React.ReactNode; badge?: string }[] = [
+    { id: "home", label: "HOME", icon: <Home className="h-5 w-5" /> },
+    { id: "stages", label: "STAGES", icon: <Map className="h-5 w-5" />, badge: "3" },
+    { id: "settings", label: "SHOP", icon: <ShoppingBag className="h-5 w-5" />, badge: "NEW" },
+    { id: "settings", label: "SETTINGS", icon: <Settings className="h-5 w-5" /> },
+  ];
+  // For extensibility: adding new tab = add entry here + extend HomeView + case in Title
+  return (
+    <div className="pointer-events-auto mx-auto mb-2 flex w-full max-w-[520px] items-center justify-around gap-1 rounded-[20px] border border-bone/10 bg-black/50 p-1.5 backdrop-blur-xl">
+      {[
+        { id: "home" as HomeView, label: "HOME", icon: <Home className="h-5 w-5" /> },
+        { id: "stages" as HomeView, label: "STAGES", icon: <Map className="h-5 w-5" />, badge: "3" },
+        { id: "settings" as HomeView, label: "SHOP", icon: <ShoppingBag className="h-5 w-5" />, badge: "NEW" },
+        { id: "settings" as HomeView, label: "SETTINGS", icon: <Settings className="h-5 w-5" /> },
+      ].map(t=> {
+        const isActive = active===t.id && (t.label!=="SHOP" || active==="settings");
+        // SHOP currently reuses settings view as placeholder — future: ShopView
+        const isShop = t.label==="SHOP";
+        const activeShop = active==="settings" && isShop; // highlight shop when in settings? keep simple: shop tab also goes settings for now
+        return (
+        <button key={t.label} onPointerDown={()=>{ sfx.click(); if(navigator.vibrate) navigator.vibrate(10); if(isShop) onChange("settings"); else onChange(t.id); }} className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-[14px] py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass ${isActive && !isShop ? "bg-brass text-[#1a1205] shadow" : "text-bone/60 hover:bg-bone/5"}`}>
+          <span className="relative">{t.icon}{t.badge && <span className="absolute -right-2 -top-1 rounded-full bg-alarm px-1 py-0.5 text-[7px] font-bold leading-none text-white">{t.badge}</span>}</span>
+          <span className="font-display text-[9px] tracking-[0.14em]">{t.label}</span>
+        </button>
+      )})}
+    </div>
+  );
+}
+
 function HomeViewContent({ onStages, onSettings, onHow, onPlay }: { onStages: () => void; onSettings: () => void; onHow: () => void; onPlay: () => void }) {
   const playRef = useRef<HTMLButtonElement>(null);
   useEffect(() => { playRef.current?.focus(); }, []);
+  const uiClick = ()=>{ sfx.click(); if(typeof navigator!=="undefined" && (navigator as any).vibrate) (navigator as any).vibrate(12); };
   return (
     <div className="flex w-full max-w-[520px] flex-col gap-3 anim-fade-up">
       {/* hero */}
@@ -109,25 +156,25 @@ function HomeViewContent({ onStages, onSettings, onHow, onPlay }: { onStages: ()
         </div>
       </div>
 
-      {/* big play */}
-      <button ref={playRef} onPointerDown={onPlay} className="btn-brass pointer-events-auto relative flex w-full items-center justify-center gap-3 rounded-[20px] py-5 font-display text-[18px] font-bold tracking-[0.18em] shadow-[0_12px_30px_rgba(0,0,0,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass-lt">
+      {/* big play — 60px thumb target, brass trinity feedback */}
+      <button ref={playRef} onPointerDown={()=>{ uiClick(); onPlay(); }} className="btn-brass pointer-events-auto relative flex w-full items-center justify-center gap-3 rounded-[20px] py-5 font-display text-[18px] font-bold tracking-[0.18em] shadow-[0_12px_30px_rgba(0,0,0,0.45)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass-lt active:scale-[0.98] transition-transform">
         <span className="absolute inset-0 rounded-[20px] bg-white/0 hover:bg-white/5 transition" />
         <Play className="h-6 w-6" fill="currentColor" /> PLAY
         <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-bone text-[10px] font-bold text-[#1a1205] border border-brass/30">▶</span>
       </button>
       <div className=" -mt-1 text-center text-[11px] tracking-[0.14em] text-bone/45">M01 MAPLE BUNGALOW • TAP TO INFILTRATE</div>
 
-      {/* quick grid */}
+      {/* quick grid — 48-60px targets, thumb-friendly */}
       <div className="grid grid-cols-3 gap-2">
-        <button onPointerDown={onStages} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass">
+        <button onPointerDown={()=>{uiClick(); onStages();}} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass active:scale-[0.98] transition">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brass/15 text-brass border border-brass/20"><Map className="h-5 w-5" /></div>
           <span className="font-display text-[11px] tracking-[0.16em] text-bone">STAGES</span><span className="text-[10px] text-bone/45">3 maps</span>
         </button>
-        <button onPointerDown={onHow} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4">
+        <button onPointerDown={()=>{uiClick(); onHow();}} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4 active:scale-[0.98] transition">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10 text-sky-300 border border-sky-500/15"><BookOpen className="h-5 w-5" /></div>
           <span className="font-display text-[11px] tracking-[0.16em] text-bone">HOW TO</span><span className="text-[10px] text-bone/45">60s guide</span>
         </button>
-        <button onPointerDown={onSettings} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4">
+        <button onPointerDown={()=>{uiClick(); onSettings();}} className="panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl py-4 active:scale-[0.98] transition">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-bone/5 text-bone/70 border border-bone/10"><Settings className="h-5 w-5" /></div>
           <span className="font-display text-[11px] tracking-[0.16em] text-bone">SETTINGS</span><span className="text-[10px] text-bone/45">Audio & more</span>
         </button>
@@ -288,11 +335,12 @@ export function Title({ s }: { s: HudState }) {
           {view === "settings" && <SettingsView s={s} onBack={()=>setView("home")} />}
         </div>
 
-        {/* bottom safe inset */}
-        <div className="flex items-center justify-between px-3 py-2 text-[10px] tracking-[0.18em] text-bone/25 sm:px-6">
-          <span className="hidden sm:inline">TAP PLAY • DRAG STICK TO MOVE • HOLD CASE TO FORECAST</span>
-          <span className="sm:hidden">DRAG STICK • HOLD CASE • TAP TO MOVE</span>
-          <span className="rounded-full border border-bone/10 bg-black/20 px-2 py-1 text-[10px]">PWA + APK • v2</span>
+        {/* AAA bottom nav + hint — thumb zone, safe-area, extensible */}
+        <div className="px-3 pb-[calc(env(safe-area-inset-bottom)+8px)] sm:px-6">
+          <BottomNav active={view} onChange={setView} />
+          <div className="mt-1.5 flex items-center justify-center gap-2 text-[10px] tracking-[0.16em] text-bone/20">
+            <span className="hidden sm:inline">TAP PLAY • DRAG STICK • HOLD CASE</span><span className="hidden sm:inline">•</span><span>PWA + APK • v2 PREMIUM</span>
+          </div>
         </div>
       </div>
 
