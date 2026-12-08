@@ -183,14 +183,27 @@ jobs:
           ls -lh debug/ 2>&1 | head -20 || true
           git config user.name "arena-agent"
           git config user.email "arena-agent@users.noreply.github.com"
-          mkdir -p apk || true
+          mkdir -p apk debug || true
+          echo "=== APK search ==="
+          ls -lh android/app/build/outputs/apk/debug/ 2>&1 | head -20 || true
+          find android -name "*.apk" -ls 2>&1 | head -20 || true
+          ls -R android/app/build 2>&1 | head -80 || true
           if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
             cp android/app/build/outputs/apk/debug/app-debug.apk apk/hush-haul-debug.apk || true
             cp android/app/build/outputs/apk/debug/app-debug.apk debug/app-debug-${GITHUB_RUN_ID}.apk 2>&1 | head || true
             ls -lh apk/hush-haul-debug.apk debug/app-debug-${GITHUB_RUN_ID}.apk 2>&1 | head -20 || true
           else
-            echo "APK not found for git push"
-            ls -R android/app/build 2>&1 | head -60 || true
+            echo "APK not found at expected path — trying find"
+            APK=$(find android -name "app-debug.apk" 2>/dev/null | head -1)
+            if [ -n "$APK" ] && [ -f "$APK" ]; then
+              echo "found $APK"
+              cp "$APK" apk/hush-haul-debug.apk || true
+              cp "$APK" debug/app-debug-${GITHUB_RUN_ID}.apk || true
+              ls -lh apk/hush-haul-debug.apk 2>&1 | head -20 || true
+            else
+              echo "no APK found via find"
+              ls -R android 2>&1 | head -100 || true
+            fi
           fi
           git add debug/sync-${GITHUB_RUN_ID}.txt debug/gradle-${GITHUB_RUN_ID}.txt sync-last.txt gradle-last.txt 2>&1 | head -20 || true
           if [ -f apk/hush-haul-debug.apk ]; then git add apk/hush-haul-debug.apk 2>&1 | head -20 || true; fi
