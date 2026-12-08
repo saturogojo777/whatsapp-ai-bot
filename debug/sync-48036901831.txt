@@ -1,0 +1,14 @@
+9.1.1
+✔ Copying web assets from dist to android/app/src/main/assets/public in 7.74ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 486.61μs
+✔ copy android in 25.25ms
+copy exit 0
+✔ Copying web assets from dist to android/app/src/main/assets/public in 12.16ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 491.23μs
+✔ copy android in 21.96ms
+✔ Updating Android plugins in 2.48ms
+✔ update android in 16.24ms
+[info] Sync finished in 0.054s
+sync exit 0
+sdk.dir=/usr/local/lib/android/sdk
+cat: android/variables.gradle: No such file or directory
