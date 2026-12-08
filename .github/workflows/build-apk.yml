@@ -183,10 +183,20 @@ jobs:
           ls -lh debug/ 2>&1 | head -20 || true
           git config user.name "arena-agent"
           git config user.email "arena-agent@users.noreply.github.com"
+          mkdir -p apk || true
+          if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp android/app/build/outputs/apk/debug/app-debug.apk apk/hush-haul-debug.apk || true
+            cp android/app/build/outputs/apk/debug/app-debug.apk debug/app-debug-${GITHUB_RUN_ID}.apk 2>&1 | head || true
+            ls -lh apk/hush-haul-debug.apk debug/app-debug-${GITHUB_RUN_ID}.apk 2>&1 | head -20 || true
+          else
+            echo "APK not found for git push"
+            ls -R android/app/build 2>&1 | head -60 || true
+          fi
           git add debug/sync-${GITHUB_RUN_ID}.txt debug/gradle-${GITHUB_RUN_ID}.txt sync-last.txt gradle-last.txt 2>&1 | head -20 || true
+          if [ -f apk/hush-haul-debug.apk ]; then git add apk/hush-haul-debug.apk 2>&1 | head -20 || true; fi
           git status --short || true
           git diff --cached --stat || true
-          if ! git diff --cached --quiet; then git commit -m "ci: debug logs ${GITHUB_RUN_ID} [skip ci]"; git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -40 || true; else echo "no git changes"; fi
+          if ! git diff --cached --quiet; then git commit -m "ci: debug logs + apk ${GITHUB_RUN_ID} [skip ci]"; git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -60 || true; else echo "no git changes"; fi
 
       - name: Upload APK artifact
         if: always()
