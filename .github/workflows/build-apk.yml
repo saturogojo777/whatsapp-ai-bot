@@ -29,20 +29,20 @@ jobs:
         continue-on-error: true
 
       - name: Ensure SDK & local.properties
+        continue-on-error: true
         run: |
-          echo "=== ANDROID HOME ==="
+          set -x
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          ls -la $ANDROID_HOME 2>&1 | head -20 || true
-          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
-          if [ -n "$ANDROID_SDK_ROOT" ]; then echo "sdk.dir=$ANDROID_SDK_ROOT" >> android/local.properties; fi
-          cat android/local.properties
-          echo "=== sdkmanager ==="
-          which sdkmanager || echo "sdkmanager not in PATH, trying $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          ls $ANDROID_HOME/cmdline-tools/latest/bin/ 2>&1 | head -10 || true
-          yes | sdkmanager --licenses 2>&1 | head -20 || true
-          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" 2>&1 | tail -20 || true
-          sdkmanager --list 2>&1 | head -20 || true
+          mkdir -p android
+          echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
+          cat android/local.properties || true
+          ls -la ${ANDROID_HOME:-/usr/local/lib/android/sdk} 2>&1 | head -20 || true
+          which sdkmanager 2>&1 | head -5 || true
+          ls ${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/ 2>&1 | head -10 || true
+          yes | sdkmanager --licenses 2>&1 | head -5 || true
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" 2>&1 | tail -5 || true
+          echo "ENSURE DONE"
 
       - name: Install deps
         run: npm ci
@@ -51,29 +51,21 @@ jobs:
         run: |
           npm run build
           ls -lh dist/ | head -20
-          echo "=== manifest ==="
-          cat public/manifest.json
 
       - name: Sync Capacitor
         run: |
-          echo "=== CAP ==="
           npx cap --version || true
-          cat capacitor.config.json
           npx cap copy android
           npx cap sync android
-          echo "=== assets ==="
-          ls -R android/app/src/main/assets 2>&1 | head -40 || true
-          echo "=== local.properties after sync ==="
           cat android/local.properties || true
+          ls -R android/app/src/main/assets 2>&1 | head -20 || true
 
       - name: Build Debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace 2>&1 | tee ../gradle.log
-          echo "=== APK ==="
           ls -lh app/build/outputs/apk/debug/ || true
-          find app/build -name "*.apk" -ls || true
 
       - name: Upload APK
         if: always()
@@ -93,11 +85,3 @@ jobs:
           name: hush-haul-pwa-dist
           path: dist
           retention-days: 30
-
-      - name: Upload Gradle log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: gradle-log
-          path: gradle.log
-          retention-days: 7
