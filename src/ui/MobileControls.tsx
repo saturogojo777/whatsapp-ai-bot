@@ -1,24 +1,26 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { commands, store } from "../game/store";
 
-// Virtual joystick + action buttons for mobile — phaser input-systems + game-ui-ux compliant
-// No Phaser dependency here; sends world deltas to the scene via a tiny bus.
+// Virtual joystick + action buttons — ONLY during gameplay on touch/mobile
+// Respects AAA rules: thumb zone bottom-third, 60px targets, safe-area, not on Home
 
 type Vec = { x: number; y: number };
-
 let stickVec: Vec = { x: 0, y: 0 };
 let stickActive = false;
 export function getStick(): Vec & { active: boolean } {
   return { ...stickVec, active: stickActive };
 }
 
-// bus for tap-to-move fallback already in MissionScene; this is additive direct control
-export default function MobileControlsWrapper() {
-  // wrapper to hide on title/loading — read store phase
-  const isPlaying = store.get().phase === "playing";
-  // simple subscribe without hooks to avoid extra re-render; just check via interval
-  return <MobileControlsInner key={isPlaying ? "on" : "off"} />;
+export default function MobileControls() {
+  const phase = useSyncExternalStore(store.subscribe, () => store.get().phase);
+  const isPlaying = phase === "playing";
+
+  // Don't render at all on Home/Stages/Settings/Loading — fixes laptop preview overlap seen in screenshot
+  if (!isPlaying) return null;
+
+  return <MobileControlsInner />;
 }
+
 function MobileControlsInner() {
   const baseRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
@@ -27,8 +29,7 @@ function MobileControlsInner() {
   useEffect(() => {
     const base = baseRef.current!;
     const knob = knobRef.current!;
-    const maxR = 44; // px
-
+    const maxR = 44;
     const setKnob = (dx: number, dy: number) => {
       const len = Math.hypot(dx, dy);
       const nx = len > 0 ? dx / len : 0;
@@ -44,7 +45,6 @@ function MobileControlsInner() {
       stickVec = { x: 0, y: 0 };
       stickActive = false;
     };
-
     const onStart = (e: PointerEvent) => {
       if (touchId.current !== null) return;
       touchId.current = e.pointerId;
@@ -67,7 +67,6 @@ function MobileControlsInner() {
       touchId.current = null;
       reset();
     };
-
     base.addEventListener("pointerdown", onStart);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onEnd);
@@ -80,7 +79,6 @@ function MobileControlsInner() {
     };
   }, []);
 
-  // poll stick at ~60hz and push to a hidden global for MissionScene to read
   useEffect(() => {
     let raf = 0;
     const tick = () => {
@@ -92,9 +90,13 @@ function MobileControlsInner() {
   }, []);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-30 hidden max-[900px]:flex portrait:flex" style={{ padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}>
-      {/* left stick */}
-      <div className="absolute bottom-6 left-4 flex h-28 w-28 items-center justify-center">
+    <div
+      className="pointer-events-none fixed inset-0 z-30 flex"
+      style={{ padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}
+    >
+      {/* Use media query via CSS: hidden on fine-pointer desktops, visible on touch */}
+      <style>{`@media (pointer: fine) and (min-width: 900px) { .mobile-only { display:none !important; } }`}</style>
+      <div className="mobile-only absolute bottom-6 left-4 flex h-28 w-28 items-center justify-center">
         <div
           ref={baseRef}
           className="pointer-events-auto relative flex h-28 w-28 items-center justify-center rounded-full border border-brass/30 bg-black/30 backdrop-blur-md"
@@ -104,12 +106,12 @@ function MobileControlsInner() {
           <div ref={knobRef} className="absolute h-14 w-14 rounded-full border border-brass bg-brass/90 shadow-[0_4px_16px_rgba(0,0,0,0.5)]" style={{ transition: "transform 40ms linear" }} />
         </div>
       </div>
-      {/* right quick actions */}
-      <div className="absolute bottom-6 right-4 flex flex-col items-end gap-2">
+      <div className="mobile-only absolute bottom-6 right-4 flex flex-col items-end gap-2">
         <button
           onPointerDown={(e) => { e.preventDefault(); commands.setCase(true); }}
           onPointerUp={() => commands.setCase(false)}
           onPointerCancel={() => commands.setCase(false)}
+          onPointerLeave={() => commands.setCase(false)}
           className="pointer-events-auto flex h-[64px] w-[64px] items-center justify-center rounded-full border-2 border-brass bg-char/85 text-brass-lt active:scale-95"
           style={{ touchAction: "none" }}
         >
