@@ -39,7 +39,7 @@ jobs:
           echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > android/local.properties
           cat android/local.properties || true
           yes | sdkmanager --licenses 2>&1 | head -5 || true
-          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -20 || true
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" 2>&1 | tail -5 || true
 
       - name: Install deps
         run: npm ci
@@ -58,35 +58,30 @@ jobs:
 
       - name: Build Debug APK
         working-directory: android
-        continue-on-error: true
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace 2>&1 | tee ../gradle.log; echo "GRADLE_EXIT:$?" > ../gradle_exit.txt
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee ../gradle.log
           ls -lh app/build/outputs/apk/debug/ || true
-          cat ../gradle.log | tail -n 150 || true
 
       - name: Show Gradle log
         if: always()
         run: |
-          echo "=== GRADLE EXIT ==="; cat gradle_exit.txt || true
-          echo "=== GRADLE LOG TAIL 300 ==="; tail -n 300 gradle.log || true
-          echo "=== GRADLE LOG HEAD ==="; head -n 100 gradle.log || true
+          echo "=== GRADLE TAIL ==="; tail -n 100 gradle.log || true
 
-      - name: Push gradle log to repo on failure
-        if: always()
+      - name: Push APK to repo for Drive
+        if: success()
         run: |
-          if [ -f gradle.log ]; then
-            git config user.name "arena-agent"
-            git config user.email "arena-agent@users.noreply.github.com"
-            cp gradle.log gradle-last-failure.log || true
-            echo "Run $GITHUB_RUN_ID branch $GITHUB_REF_NAME" > gradle-info.txt
-            cat gradle_exit.txt >> gradle-info.txt || true
-            git add gradle-last-failure.log gradle-info.txt gradle.log 2>&1 | head -20 || true
-            git commit -m "ci: gradle log $GITHUB_RUN_ID [skip ci]" || echo "no commit"
-            git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot 2>&1 | head -20 || true
-          fi
+          set -x
+          mkdir -p apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk apk/hush-haul-debug.apk
+          ls -lh apk/hush-haul-debug.apk
+          git config user.name "arena-agent"
+          git config user.email "arena-agent@users.noreply.github.com"
+          git add apk/hush-haul-debug.apk
+          git commit -m "apk: hush-haul debug apk $GITHUB_RUN_ID [skip ci]" || echo "no commit needed"
+          git push origin HEAD:arena/6d42b83f-whatsapp-ai-bot || echo "push failed"
 
-      - name: Upload APK
+      - name: Upload APK artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
